@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import {
-  MessageSquare,
   Sparkles,
   Send,
   Bot,
@@ -8,8 +7,6 @@ import {
   Calendar,
   FileText,
   Tag,
-  DollarSign,
-  CheckCircle2,
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { UnifiedLeadConversation, LeadMessage } from '../data/mockData'
@@ -97,31 +94,31 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
   return (
     <div className="space-y-6 max-w-6xl mx-auto py-2">
       {/* Top Banner */}
-      <div className="rounded-3xl bg-[#182126] border border-[#26343d] p-8 shadow-xl">
+      <div className="clean-card p-6 sm:p-8 bg-white">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>MODULE 3 · UNIFIED LEADS INBOX</span>
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <span>UNIFIED LEADS INBOX</span>
             </div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               Customer Conversations
             </h2>
-            <p className="text-xs text-[#8095a2]">
-              Instagram DMs, WhatsApp Business, and Facebook Messenger in a single clean workspace.
+            <p className="text-xs sm:text-sm text-slate-600">
+              Instagram Direct, WhatsApp Business, and web forms consolidated into a single unified inbox.
             </p>
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 bg-[#13191d] p-1.5 rounded-2xl border border-[#243138]">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
             {(['ALL', 'WhatsApp', 'Instagram', 'Facebook'] as const).map((ch) => (
               <button
                 key={ch}
                 onClick={() => setChannelFilter(ch)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
                   channelFilter === ch
-                    ? 'bg-[#1b252b] text-white border border-[#46bd3b]/50 shadow-sm'
-                    : 'text-[#7e919d] hover:text-white'
+                    ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {ch === 'ALL' ? 'All Channels' : ch}
@@ -132,67 +129,67 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
       </div>
 
       {/* Spacious 2-Column Chat Layout */}
-      <div className="rounded-3xl bg-[#182126] border border-[#26343d] overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[660px] shadow-xl">
+      <div className="clean-card overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[640px] bg-white">
         {/* Left Column: Conversations List (4 cols) */}
-        <div className="md:col-span-4 border-r border-[#243138] flex flex-col bg-[#141b20]">
-          <div className="p-4 border-b border-[#243138] flex items-center justify-between">
-            <span className="text-xs font-bold text-white uppercase tracking-wider">
-              Messages ({filteredLeads.length})
+        <div className="md:col-span-4 border-r border-slate-200 flex flex-col bg-slate-50/50">
+          <div className="p-3.5 border-b border-slate-200 flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+              Conversations ({filteredLeads.length})
             </span>
-            <span className="text-[10px] text-[#46bd3b] font-mono bg-[#46bd3b]/10 px-2 py-0.5 rounded">
-              Synced
+            <span className="text-[10px] text-emerald-800 font-mono bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-medium">
+              Live Sync
             </span>
           </div>
 
-          <div className="divide-y divide-[#1e272d] overflow-y-auto flex-1">
+          <div className="divide-y divide-slate-100 overflow-y-auto flex-1">
             {filteredLeads.map((lead) => {
               const isSelected = lead.id === selectedLead?.id
               return (
                 <button
                   key={lead.id}
                   onClick={() => setSelectedLeadId(lead.id)}
-                  className={`w-full text-left p-4 transition-all cursor-pointer flex items-start gap-3.5 ${
-                    isSelected ? 'bg-[#1c262d] border-l-3 border-[#46bd3b]' : 'hover:bg-[#182025]'
+                  className={`w-full text-left p-3.5 transition-all cursor-pointer flex items-start gap-3 ${
+                    isSelected ? 'bg-white border-l-2 border-slate-900 shadow-2xs' : 'hover:bg-slate-100/60'
                   }`}
                 >
-                  <div className={`w-10 h-10 rounded-full ${lead.avatarColor} text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-md`}>
-                    {lead.contactName.charAt(0)}
+                  <div className={`w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0`}>
+                    {lead.contactName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold text-white truncate">
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="text-xs font-semibold text-slate-900 truncate">
                         {lead.contactName}
                       </span>
-                      <span className="text-[10px] text-[#718590] shrink-0 font-mono">
+                      <span className="text-[10px] text-slate-400 shrink-0 font-mono">
                         {lead.lastMessageTime}
                       </span>
                     </div>
 
-                    <p className="text-xs text-[#8e9fa9] line-clamp-1 mb-2">
+                    <p className="text-xs text-slate-500 line-clamp-1 mb-1.5">
                       {lead.lastMessageSnippet}
                     </p>
 
                     <div className="flex items-center justify-between">
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                        className={`text-[10px] px-2 py-0.5 rounded font-medium ${
                           lead.channel === 'WhatsApp'
-                            ? 'bg-emerald-500/15 text-emerald-400'
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                             : lead.channel === 'Instagram'
-                            ? 'bg-pink-500/15 text-pink-400'
-                            : 'bg-blue-500/15 text-blue-400'
+                            ? 'bg-purple-50 text-purple-800 border border-purple-200'
+                            : 'bg-blue-50 text-blue-800 border border-blue-200'
                         }`}
                       >
                         {lead.channel}
                       </span>
 
                       <span
-                        className={`text-[10px] font-mono ${
+                        className={`text-[10px] font-mono font-medium ${
                           lead.status === 'Needs Reply'
-                            ? 'text-amber-400 font-bold'
+                            ? 'text-amber-700'
                             : lead.status === 'Booked'
-                            ? 'text-[#46bd3b]'
-                            : 'text-[#7d909c]'
+                            ? 'text-emerald-700'
+                            : 'text-slate-500'
                         }`}
                       >
                         {lead.status}
@@ -206,27 +203,27 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
         </div>
 
         {/* Right Column: Active Conversation Thread (8 cols) */}
-        <div className="md:col-span-8 flex flex-col justify-between bg-[#151c20]">
+        <div className="md:col-span-8 flex flex-col justify-between bg-white">
           {selectedLead ? (
             <>
               {/* Clean Thread Header */}
-              <div className="p-5 border-b border-[#243138] bg-[#172025] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 border-b border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-full ${selectedLead.avatarColor} text-white flex items-center justify-center font-bold text-sm`}>
-                    {selectedLead.contactName.charAt(0)}
+                  <div className={`w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs`}>
+                    {selectedLead.contactName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
                   </div>
                   <div>
-                    <div className="text-sm font-bold text-white flex items-center gap-2">
+                    <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
                       {selectedLead.contactName}
-                      <span className="text-xs text-[#718590] font-normal font-mono">
+                      <span className="text-xs text-slate-500 font-normal font-mono">
                         {selectedLead.contactPhoneOrHandle}
                       </span>
                     </div>
-                    <div className="text-xs text-[#7e919c] flex items-center gap-2 mt-0.5">
-                      <span className="text-[#46bd3b] font-medium">{selectedLead.channel}</span>
+                    <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                      <span className="text-slate-700 font-medium">{selectedLead.channel}</span>
                       <span>·</span>
-                      <span className="flex items-center gap-1 text-[#8b9da7]">
-                        <Tag className="w-3 h-3 text-[#46bd3b]" />
+                      <span className="flex items-center gap-1 text-slate-500">
+                        <Tag className="w-3 h-3 text-slate-400" />
                         {selectedLead.adSource}
                       </span>
                     </div>
@@ -234,15 +231,15 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
                 </div>
 
                 <div className="sm:text-right">
-                  <div className="text-[10px] uppercase font-mono text-[#718590]">Est. Deal Value</div>
-                  <div className="text-sm font-bold text-[#46bd3b] font-mono">
+                  <div className="text-[10px] uppercase font-mono text-slate-500">Est. Deal Value</div>
+                  <div className="text-sm font-bold text-slate-900 font-mono">
                     {selectedLead.estimatedValue}
                   </div>
                 </div>
               </div>
 
-              {/* Message History with comfortable padding */}
-              <div className="p-6 space-y-4 overflow-y-auto flex-1 max-h-[420px]">
+              {/* Message History */}
+              <div className="p-5 space-y-4 overflow-y-auto flex-1 max-h-[420px] bg-slate-50/30">
                 {selectedLead.messages.map((msg) => {
                   const isCustomer = msg.sender === 'customer'
                   const isAi = msg.sender === 'ai_pilot'
@@ -251,21 +248,21 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
                       key={msg.id}
                       className={`flex flex-col ${isCustomer ? 'items-start' : 'items-end'}`}
                     >
-                      <div className="flex items-center gap-1.5 mb-1.5 text-[11px] text-[#718590]">
-                        {isCustomer && <User className="w-3 h-3 text-[#7d909b]" />}
-                        {isAi && <Bot className="w-3 h-3 text-[#46bd3b]" />}
-                        <span>{isCustomer ? selectedLead.contactName : isAi ? 'AI Pilot Auto-Reply' : 'You (Owner)'}</span>
+                      <div className="flex items-center gap-1.5 mb-1 text-[11px] text-slate-400">
+                        {isCustomer && <User className="w-3 h-3 text-slate-400" />}
+                        {isAi && <Bot className="w-3 h-3 text-blue-600" />}
+                        <span>{isCustomer ? selectedLead.contactName : isAi ? 'AI Pilot Auto-Reply' : 'You (Agent)'}</span>
                         <span>·</span>
                         <span>{msg.timestamp}</span>
                       </div>
 
                       <div
-                        className={`max-w-[78%] p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                        className={`max-w-[78%] p-3.5 rounded-xl text-xs sm:text-sm leading-relaxed ${
                           isCustomer
-                            ? 'bg-[#1e282f] text-slate-100 rounded-tl-sm border border-[#2b3a43]'
+                            ? 'bg-white text-slate-800 rounded-tl-xs border border-slate-200 shadow-2xs'
                             : isAi
-                            ? 'bg-[#182920] text-emerald-100 rounded-tr-sm border border-[#46bd3b]/40 shadow-[0_0_20px_rgba(70,189,59,0.1)]'
-                            : 'bg-[#232f36] text-white rounded-tr-sm border border-[#30404a]'
+                            ? 'bg-blue-50/80 text-blue-950 rounded-tr-xs border border-blue-200 shadow-2xs'
+                            : 'bg-slate-900 text-white rounded-tr-xs shadow-2xs'
                         }`}
                       >
                         {msg.text}
@@ -275,61 +272,61 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
                 })}
               </div>
 
-              {/* Reply Box & Friendly AI Suggested Responses */}
-              <div className="p-4 border-t border-[#243138] bg-[#172025] space-y-3">
+              {/* Reply Box & AI Suggested Responses */}
+              <div className="p-4 border-t border-slate-200 bg-white space-y-2.5">
                 {/* AI Copilot Suggestion Pills */}
                 <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  <span className="text-[11px] text-[#718590] shrink-0 font-medium mr-1">
+                  <span className="text-[11px] text-slate-500 shrink-0 font-medium mr-1">
                     AI Suggestions:
                   </span>
                   <button
                     onClick={handleGenerateAiResponse}
                     disabled={isGeneratingAiReply}
-                    className="px-3 py-1.5 rounded-xl bg-[#46bd3b]/15 hover:bg-[#46bd3b]/25 border border-[#46bd3b]/40 text-[#46bd3b] text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 transition-all"
+                    className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-medium flex items-center gap-1.5 cursor-pointer shrink-0 transition-all"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
                     <span>{isGeneratingAiReply ? 'Drafting...' : 'Auto-Draft Response'}</span>
                   </button>
 
                   <button
                     onClick={() => handleQuickInsert('booking')}
-                    className="px-3 py-1.5 rounded-xl bg-[#1e282f] hover:bg-[#25323a] border border-[#2c3b44] text-slate-200 text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                    className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 shrink-0 cursor-pointer transition-all border border-slate-200"
                   >
-                    <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+                    <Calendar className="w-3.5 h-3.5 text-slate-600" />
                     <span>Send Booking Link</span>
                   </button>
 
                   <button
                     onClick={() => handleQuickInsert('quote')}
-                    className="px-3 py-1.5 rounded-xl bg-[#1e282f] hover:bg-[#25323a] border border-[#2c3b44] text-slate-200 text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                    className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1.5 shrink-0 cursor-pointer transition-all border border-slate-200"
                   >
-                    <FileText className="w-3.5 h-3.5 text-amber-400" />
+                    <FileText className="w-3.5 h-3.5 text-slate-600" />
                     <span>Send Quote</span>
                   </button>
                 </div>
 
                 {/* Input row */}
-                <div className="flex gap-2.5">
+                <div className="flex gap-2">
                   <input
                     type="text"
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
                     placeholder={`Reply to ${selectedLead.contactName}...`}
-                    className="flex-1 px-4 py-3 rounded-2xl bg-[#12181b] border border-[#28373f] text-xs sm:text-sm text-white placeholder-[#5a6e7a] focus:outline-none focus:border-[#46bd3b]"
+                    className="flex-1 px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900 focus:bg-white"
                   />
                   <button
                     onClick={() => handleSendMessage()}
-                    className="px-5 py-3 rounded-2xl bg-[#46bd3b] hover:bg-[#3ea934] text-black font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(70,189,59,0.25)]"
+                    className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs sm:text-sm transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
-                    <Send className="w-4 h-4 text-black stroke-[2.5]" />
+                    <Send className="w-3.5 h-3.5 stroke-[2.2]" />
                     <span>Send</span>
                   </button>
                 </div>
               </div>
             </>
           ) : (
-            <div className="p-12 text-center text-xs text-[#718590]">
+            <div className="p-12 text-center text-xs text-slate-400">
               No conversation selected.
             </div>
           )}

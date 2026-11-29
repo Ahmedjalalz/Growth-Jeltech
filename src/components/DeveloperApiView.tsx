@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import {
-  Code2,
   Sparkles,
   Copy,
   Play,
@@ -147,47 +146,47 @@ print(response.json())`
   }
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto py-2">
+    <div className="space-y-6 max-w-6xl mx-auto py-2">
       {/* Header Banner */}
-      <div className="rounded-3xl bg-[#182126] border border-[#26343d] p-8 sm:p-10 shadow-xl space-y-6">
+      <div className="clean-card p-6 sm:p-8 space-y-5 bg-white">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#46bd3b]/10 border border-[#46bd3b]/30 text-[#46bd3b] text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>MODULE 7 · DEVELOPER API &amp; WEBSITE INTEGRATION</span>
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <span>DEVELOPER API &amp; HEADLESS INTEGRATION</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Headless Engine API &amp; Widgets
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              Headless Engine API &amp; Webhooks
             </h2>
-            <p className="text-sm text-[#8ca0ab] leading-relaxed max-w-2xl">
-              Connect your existing frontend design directly into GrowthPilot AI's backend logic and data storage.
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+              Connect external web frontends into GrowthPilot AI's business logic, booking scheduler, and form intakes via standard REST APIs.
             </p>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#13191d] border border-[#26343c] flex items-center gap-3 shrink-0">
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-3 shrink-0">
             <div>
-              <div className="text-[10px] text-[#718590] uppercase font-mono">API Key</div>
-              <div className="text-xs font-mono text-[#46bd3b] font-bold">{apiKey}</div>
+              <div className="text-[10px] text-slate-500 uppercase font-mono">Live API Token</div>
+              <div className="text-xs font-mono text-slate-900 font-bold">{apiKey}</div>
             </div>
             <button
               onClick={handleCopyKey}
-              className="p-2 rounded-xl bg-[#1d272d] hover:bg-[#25323a] text-white border border-[#2c3b44] cursor-pointer"
+              className="p-1.5 rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer"
             >
-              {copiedKey ? <Check className="w-3.5 h-3.5 text-[#46bd3b]" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
       </div>
 
       {/* Playground Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Endpoints Nav (4 cols) */}
-        <div className="lg:col-span-4 p-6 sm:p-8 rounded-3xl bg-[#182126] border border-[#26343d] space-y-4">
-          <div className="text-xs font-bold text-white uppercase tracking-wider pb-2 border-b border-[#232f36]">
+        <div className="lg:col-span-4 clean-card p-6 space-y-3">
+          <div className="text-xs font-bold text-slate-900 uppercase tracking-wider pb-2 border-b border-slate-200">
             API Endpoints (Docs § 7)
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {(
               [
                 { id: 'booking', label: 'Booking System API', path: '/bookings/create', method: 'POST' },
@@ -202,17 +201,21 @@ print(response.json())`
                   setActiveEndpoint(ep.id)
                   setResponseJson(null)
                 }}
-                className={`w-full text-left p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between text-xs ${
+                className={`w-full text-left p-3 rounded-lg transition-all cursor-pointer flex items-center justify-between text-xs ${
                   activeEndpoint === ep.id
-                    ? 'bg-[#1b252b] text-white border border-[#46bd3b]/50 shadow-md'
-                    : 'text-[#8ca0ab] hover:bg-[#141b1f] hover:text-white'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 <div>
-                  <div className="font-semibold text-sm">{ep.label}</div>
-                  <div className="text-[11px] text-[#718590] font-mono mt-0.5">{ep.path}</div>
+                  <div className={`font-medium ${activeEndpoint === ep.id ? 'text-white' : 'text-slate-900'}`}>{ep.label}</div>
+                  <div className={`text-[11px] font-mono mt-0.5 ${activeEndpoint === ep.id ? 'text-slate-300' : 'text-slate-500'}`}>{ep.path}</div>
                 </div>
-                <span className="text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-[#141b1f] text-[#46bd3b]">
+                <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold ${
+                  activeEndpoint === ep.id
+                    ? 'bg-slate-800 text-white'
+                    : 'bg-slate-100 text-slate-700 border border-slate-200'
+                }`}>
                   {ep.method}
                 </span>
               </button>
@@ -221,24 +224,24 @@ print(response.json())`
         </div>
 
         {/* Code & Runner (8 cols) */}
-        <div className="lg:col-span-8 p-6 sm:p-8 rounded-3xl bg-[#182126] border border-[#26343d] space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#232f36]">
+        <div className="lg:col-span-8 clean-card p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
             <div>
-              <div className="text-sm font-mono font-bold text-white">
+              <div className="text-xs font-mono font-bold text-slate-900">
                 https://api.growthpilot.ai{currentEndpointInfo.path}
               </div>
-              <p className="text-xs text-[#8095a2] mt-0.5">{currentEndpointInfo.description}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{currentEndpointInfo.description}</p>
             </div>
 
-            <div className="flex items-center gap-1 bg-[#13191d] p-1 rounded-xl border border-[#243138]">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-md border border-slate-200">
               {(['js', 'curl', 'python'] as const).map((lang) => (
                 <button
                   key={lang}
                   onClick={() => setCodeLang(lang)}
-                  className={`px-3 py-1 text-xs font-mono rounded-lg transition-all cursor-pointer uppercase ${
+                  className={`px-2.5 py-1 text-xs font-mono rounded transition-all cursor-pointer uppercase ${
                     codeLang === lang
-                      ? 'bg-[#202a30] text-white border border-[#46bd3b]/40 font-bold'
-                      : 'text-[#718590] hover:text-white'
+                      ? 'bg-white text-slate-900 font-bold shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {lang}
@@ -247,29 +250,29 @@ print(response.json())`
             </div>
           </div>
 
-          <pre className="text-xs font-mono text-[#a5bac7] p-4 rounded-2xl bg-[#101518] border border-[#202b31] overflow-x-auto leading-relaxed">
+          <pre className="text-xs font-mono text-slate-100 p-4 rounded-lg bg-slate-900 border border-slate-800 overflow-x-auto leading-relaxed">
             {getCodeSnippet()}
           </pre>
 
-          <div className="flex justify-between items-center pt-2">
-            <span className="text-xs text-[#8095a2]">Test live response:</span>
+          <div className="flex justify-between items-center pt-1">
+            <span className="text-xs text-slate-500">Test live request to API gateway:</span>
             <button
               onClick={handleSendTestRequest}
               disabled={isRunningRequest}
-              className="px-5 py-2.5 rounded-2xl bg-[#46bd3b] hover:bg-[#3ea934] text-black font-bold text-xs transition-all shadow-[0_0_15px_rgba(70,189,59,0.25)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <Play className="w-3.5 h-3.5 fill-black" />
+              <Play className="w-3.5 h-3.5 fill-white" />
               <span>{isRunningRequest ? 'Sending...' : 'Send Test Request'}</span>
             </button>
           </div>
 
           {responseJson && (
-            <div className="p-4 rounded-2xl bg-[#0f1417] border border-[#202b31] space-y-2 animate-in fade-in">
-              <div className="text-xs font-mono text-[#46bd3b] font-bold flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5 animate-in fade-in">
+              <div className="text-xs font-mono text-emerald-800 font-bold flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                 200 OK (Response Received)
               </div>
-              <pre className="text-xs font-mono text-emerald-400 p-2 overflow-x-auto">
+              <pre className="text-xs font-mono text-slate-800 p-2 overflow-x-auto">
                 {responseJson}
               </pre>
             </div>

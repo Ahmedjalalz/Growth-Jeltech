@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
 import {
-  Car,
   Sparkles,
   Plus,
   Calendar,
+  X,
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { RentalListing, BusinessProfile } from '../data/mockData'
@@ -16,7 +16,6 @@ interface RentalListingManagerProps {
 }
 
 export const RentalListingManager: React.FC<RentalListingManagerProps> = ({
-  currentProfile,
   rentals,
   onAddRental,
   onToggleStatus,
@@ -29,7 +28,7 @@ export const RentalListingManager: React.FC<RentalListingManagerProps> = ({
   const [newCategory, setNewCategory] = useState<'Supercar' | 'Luxury SUV' | 'Seaside Villa' | 'Penthouse'>('Supercar')
   const [newRate, setNewRate] = useState('$850/day')
   const [newSpecs, setNewSpecs] = useState('Twin Turbo V8 · Carbon Package')
-  const [newImage, setNewImage] = useState(
+  const [newImage] = useState(
     'https://images.unsplash.com/photo-1544829099-b9a0c07fad1a?w=600&auto=format&fit=crop&q=80'
   )
 
@@ -60,42 +59,42 @@ export const RentalListingManager: React.FC<RentalListingManagerProps> = ({
   }
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto py-2">
+    <div className="space-y-6 max-w-6xl mx-auto py-2">
       {/* Header Banner */}
-      <div className="rounded-3xl bg-[#182126] border border-[#26343d] p-8 sm:p-10 shadow-xl space-y-6">
+      <div className="clean-card p-6 sm:p-8 space-y-5 bg-white">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-400 text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>MODULE 6.3 · RENTAL &amp; LISTING MANAGEMENT</span>
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <span>RENTAL &amp; LISTING MANAGEMENT</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               Vehicle &amp; Property Fleet Listings
             </h2>
-            <p className="text-sm text-[#8ca0ab] leading-relaxed max-w-2xl">
-              Manage luxury units, set daily rates, and sync booking inquiries into your unified inbox.
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+              Manage premium rental inventory, configure daily pricing rates, and route availability requests into the unified inbox.
             </p>
           </div>
 
           <button
             onClick={() => setShowAddModal(true)}
-            className="px-5 py-3 rounded-2xl bg-[#46bd3b] hover:bg-[#3ea934] text-black font-bold text-xs transition-all shadow-[0_0_20px_rgba(70,189,59,0.25)] hover:scale-[1.02] flex items-center gap-2 cursor-pointer shrink-0"
+            className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-all shadow-xs flex items-center gap-2 cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4 text-black stroke-[2.5]" />
+            <Plus className="w-3.5 h-3.5 stroke-[2.2]" />
             <span>List New Asset</span>
           </button>
         </div>
 
         {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#232f36]">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
           {(['ALL', 'Supercar', 'Luxury SUV', 'Seaside Villa', 'Penthouse'] as const).map((cat) => (
             <button
               key={cat}
               onClick={() => setFilterCategory(cat)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
                 filterCategory === cat
-                  ? 'bg-[#1e2a30] text-white border border-[#46bd3b]/50 shadow-sm'
-                  : 'text-[#7e919d] hover:text-white bg-[#13191d]'
+                  ? 'bg-slate-900 text-white shadow-2xs font-semibold'
+                  : 'text-slate-600 hover:text-slate-900 bg-slate-100 border border-slate-200'
               }`}
             >
               {cat === 'ALL' ? 'All Units' : cat}
@@ -104,56 +103,56 @@ export const RentalListingManager: React.FC<RentalListingManagerProps> = ({
         </div>
       </div>
 
-      {/* Inventory Grid with spacious cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      {/* Inventory Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {filteredRentals.map((item) => (
           <div
             key={item.id}
-            className="rounded-3xl bg-[#182126] border border-[#26343d] overflow-hidden hover:border-[#46bd3b]/40 transition-all flex flex-col justify-between shadow-lg"
+            className="clean-card overflow-hidden flex flex-col justify-between bg-white"
           >
             <div>
-              <div className="aspect-[16/10] relative overflow-hidden bg-[#13191d]">
+              <div className="aspect-[16/10] relative overflow-hidden bg-slate-100">
                 <img
                   src={item.image}
                   alt={item.title}
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute top-3 left-3">
+                <div className="absolute top-2.5 left-2.5">
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded shadow-xs ${
                       item.availableStatus === 'Available Now'
-                        ? 'bg-[#46bd3b] text-black font-bold'
-                        : 'bg-amber-500 text-black font-bold'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-600 text-white'
                     }`}
                   >
                     {item.availableStatus}
                   </span>
                 </div>
-                <div className="absolute bottom-3 right-3">
-                  <span className="text-xs font-black font-mono text-white bg-black/80 px-2.5 py-1 rounded-xl">
+                <div className="absolute bottom-2.5 right-2.5">
+                  <span className="text-xs font-bold font-mono text-white bg-slate-900/90 px-2 py-0.5 rounded">
                     {item.ratePerDay}
                   </span>
                 </div>
               </div>
 
-              <div className="p-5 space-y-2">
-                <div className="text-[10px] text-[#718590] uppercase font-mono">{item.category}</div>
-                <h3 className="text-sm font-bold text-white line-clamp-1">{item.title}</h3>
-                <p className="text-xs text-[#8c9fa9] line-clamp-2 leading-relaxed">{item.specs}</p>
-                <div className="pt-2 text-xs text-[#718590] flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>{item.upcomingBookingsCount} bookings</span>
+              <div className="p-4 space-y-1.5">
+                <div className="text-[10px] text-slate-500 uppercase font-mono font-medium">{item.category}</div>
+                <h3 className="text-xs font-bold text-slate-900 line-clamp-1">{item.title}</h3>
+                <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">{item.specs}</p>
+                <div className="pt-1.5 text-[11px] text-slate-500 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{item.upcomingBookingsCount} active bookings</span>
                 </div>
               </div>
             </div>
 
-            <div className="p-5 pt-0">
+            <div className="p-4 pt-0">
               <button
                 onClick={() => onToggleStatus(item.id)}
-                className={`w-full py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`w-full py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                   item.availableStatus === 'Available Now'
-                    ? 'bg-[#1f292f] hover:bg-[#25323a] text-slate-200 border border-[#2b3b44]'
-                    : 'bg-[#46bd3b]/15 text-[#46bd3b] border border-[#46bd3b]/30'
+                    ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
                 }`}
               >
                 {item.availableStatus === 'Available Now' ? 'Mark Reserved' : 'Set Available'}
@@ -165,33 +164,33 @@ export const RentalListingManager: React.FC<RentalListingManagerProps> = ({
 
       {/* Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-3xl bg-[#182126] border border-[#2c3b44] p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 my-8">
-            <div className="flex items-center justify-between pb-3 border-b border-[#232f36]">
-              <h3 className="text-base font-bold text-white">Add Rental Asset</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-6 shadow-2xl space-y-4 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-sm font-bold text-slate-900">Add Rental Asset</h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="text-xs text-[#8095a2] hover:text-white cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >
-                ✕ Close
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateAsset} className="space-y-4">
+            <form onSubmit={handleCreateAsset} className="space-y-3">
               <input
                 type="text"
                 required
                 placeholder="Asset Title (e.g. 2024 Porsche 911 GT3)"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
               />
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <select
                   value={newCategory}
                   onChange={(e: any) => setNewCategory(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                  className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                 >
                   <option value="Supercar">Supercar</option>
                   <option value="Luxury SUV">Luxury SUV</option>
@@ -205,7 +204,7 @@ export const RentalListingManager: React.FC<RentalListingManagerProps> = ({
                   placeholder="Daily Rate"
                   value={newRate}
                   onChange={(e) => setNewRate(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                  className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
@@ -214,12 +213,12 @@ export const RentalListingManager: React.FC<RentalListingManagerProps> = ({
                 placeholder="Specifications"
                 value={newSpecs}
                 onChange={(e) => setNewSpecs(e.target.value)}
-                className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
               />
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-[#46bd3b] hover:bg-[#3ea934] text-black font-bold text-xs transition-all shadow-[0_0_20px_rgba(70,189,59,0.25)] cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-all shadow-xs cursor-pointer"
               >
                 Publish Asset
               </button>

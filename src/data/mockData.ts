@@ -5,7 +5,9 @@ export interface BusinessProfile {
   tagline: string
   website: string
   phone: string
-  avatar: string
+  initials: string
+  iconType: 'truck' | 'scissors' | 'car'
+  badgeColor: string
   activeModules: {
     seo: boolean
     ads: boolean
@@ -20,11 +22,13 @@ export const BUSINESS_PROFILES: BusinessProfile[] = [
   {
     id: 'paul-movers',
     name: 'Paul Movers Auckland',
-    category: 'Logistics & Moving Services',
+    category: 'Logistics & Relocation Services',
     tagline: 'Auckland Premier Residential & Commercial Relocation',
     website: 'https://paulmovers.co.nz',
     phone: '+64 9 887 6543',
-    avatar: '🚚',
+    initials: 'PM',
+    iconType: 'truck',
+    badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
     activeModules: {
       seo: true,
       ads: true,
@@ -37,11 +41,13 @@ export const BUSINESS_PROFILES: BusinessProfile[] = [
   {
     id: 'bella-chic',
     name: 'Bella Chic Salon & Spa',
-    category: 'Hair, Aesthetics & Wellness',
+    category: 'Aesthetics & Wellness Studio',
     tagline: 'Boutique Hair Styling, Balayage & Organic Treatments',
     website: 'https://bellachicsalon.com',
     phone: '+1 415 555 0192',
-    avatar: '💇‍♀️',
+    initials: 'BC',
+    iconType: 'scissors',
+    badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     activeModules: {
       seo: true,
       ads: true,
@@ -54,11 +60,13 @@ export const BUSINESS_PROFILES: BusinessProfile[] = [
   {
     id: 'luxe-stays',
     name: 'Apex Luxury Fleet & Villas',
-    category: 'Exotic Car & Villa Rentals',
+    category: 'Exotic Vehicles & Waterfront Rentals',
     tagline: 'Chauffeured Exotics & Waterfront Coastal Properties',
     website: 'https://apexluxerentals.io',
     phone: '+44 20 7946 0912',
-    avatar: '🏎️',
+    initials: 'AL',
+    iconType: 'car',
+    badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
     activeModules: {
       seo: true,
       ads: true,
@@ -267,7 +275,7 @@ export const INITIAL_LEADS: UnifiedLeadConversation[] = [
     contactName: 'Chloe Henderson',
     contactPhoneOrHandle: '@chloe.henderson_nz',
     channel: 'Instagram',
-    avatarColor: 'bg-gradient-to-tr from-amber-500 to-pink-500',
+    avatarColor: 'bg-gradient-to-tr from-indigo-500 to-pink-500',
     adSource: 'Meta Ad: Weekend Stress-Free Move (Reel)',
     estimatedValue: '$850 NZD',
     status: 'Needs Reply',
@@ -320,7 +328,7 @@ export const INITIAL_LEADS: UnifiedLeadConversation[] = [
     contactName: 'Sophie Vance',
     contactPhoneOrHandle: '@sophie.vance_design',
     channel: 'Instagram',
-    avatarColor: 'bg-purple-600',
+    avatarColor: 'bg-violet-600',
     adSource: 'Organic Profile Visit',
     estimatedValue: '$620 NZD',
     status: 'Booked',

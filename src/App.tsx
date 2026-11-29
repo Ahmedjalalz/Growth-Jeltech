@@ -121,20 +121,7 @@ export const App: React.FC = () => {
   const unreadLeadCount = leads.filter((l) => l.unread || l.status === 'Needs Reply').length
 
   return (
-    <div className="min-h-screen bg-[#161c20] text-[#f1f5f9] flex flex-col font-sans relative selection:bg-[#46bd3b]/30 selection:text-white">
-      {/* Background ambient orbs and grid overlay matching JelTech design */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div
-          className="absolute inset-0 opacity-[0.025]"
-          style={{
-            backgroundImage: `linear-gradient(#f1f5f9 1px, transparent 1px), linear-gradient(90deg, #f1f5f9 1px, transparent 1px)`,
-            backgroundSize: '48px 48px',
-          }}
-        />
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#46bd3b]/8 rounded-full blur-[140px]" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[#46bd3b]/5 rounded-full blur-[160px]" />
-      </div>
-
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-slate-900 selection:text-white">
       {/* Top Navbar */}
       <Navbar
         currentProfile={currentProfile}
@@ -145,7 +132,7 @@ export const App: React.FC = () => {
       />
 
       {/* Main Layout Area */}
-      <div className="flex-1 flex overflow-hidden relative z-10">
+      <div className="flex-1 flex overflow-hidden">
         {/* Left Navigation Sidebar */}
         <Sidebar
           currentTab={currentTab}
@@ -161,7 +148,7 @@ export const App: React.FC = () => {
         />
 
         {/* Dynamic Content View Area */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto bg-slate-50">
           {currentTab === 'overview' && (
             <DashboardOverview
               currentProfile={currentProfile}
@@ -243,7 +230,6 @@ export const App: React.FC = () => {
         onClose={() => setQuickScanModalOpen(false)}
         currentProfile={currentProfile}
         onScanCompleted={() => {
-          // Boost SEO score by marking one issue fixed
           const unfixed = seoIssues.find((i) => !i.fixed)
           if (unfixed) {
             handleFixSeoIssue(unfixed.id)

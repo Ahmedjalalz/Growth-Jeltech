@@ -1,10 +1,8 @@
 import React, { useState } from 'react'
 import {
-  CalendarDays,
   Sparkles,
   ExternalLink,
-  ShieldCheck,
-  Check,
+  X,
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { BookingAppointment, BusinessProfile } from '../data/mockData'
@@ -16,7 +14,6 @@ interface BookingSystemProps {
 }
 
 export const BookingSystem: React.FC<BookingSystemProps> = ({
-  currentProfile,
   bookings,
   onAddBooking,
 }) => {
@@ -64,99 +61,99 @@ export const BookingSystem: React.FC<BookingSystemProps> = ({
   }
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto py-2">
+    <div className="space-y-6 max-w-6xl mx-auto py-2">
       {/* Header */}
-      <div className="rounded-3xl bg-[#182126] border border-[#26343d] p-8 sm:p-10 shadow-xl space-y-4">
+      <div className="clean-card p-6 sm:p-8 space-y-4 bg-white">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#46bd3b]/10 border border-[#46bd3b]/30 text-[#46bd3b] text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>MODULE 6.1 · BOOKING &amp; APPOINTMENT SYSTEM</span>
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <span>BOOKING &amp; APPOINTMENT SYSTEM</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Appointment Scheduling
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              Appointment Scheduling Engine
             </h2>
-            <p className="text-sm text-[#8ca0ab] leading-relaxed max-w-2xl">
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
               Self-serve calendar for salons, barbers, and clinics. Synchronizes bookings directly with your dashboard and unified inbox.
             </p>
           </div>
 
           <button
             onClick={() => setShowClientWidgetModal(true)}
-            className="px-5 py-3 rounded-2xl bg-[#46bd3b] hover:bg-[#3ea934] text-black font-bold text-xs transition-all shadow-[0_0_20px_rgba(70,189,59,0.25)] hover:scale-[1.02] flex items-center gap-2 cursor-pointer shrink-0"
+            className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-all shadow-xs flex items-center gap-2 cursor-pointer shrink-0"
           >
-            <ExternalLink className="w-4 h-4 text-black stroke-[2.5]" />
+            <ExternalLink className="w-4 h-4 stroke-[2.2]" />
             <span>Test Client Booking Widget</span>
           </button>
         </div>
       </div>
 
       {/* Services & Scheduled Appointments Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Column: Services Catalogue (4 cols) */}
-        <div className="lg:col-span-4 p-6 sm:p-8 rounded-3xl bg-[#182126] border border-[#26343d] space-y-4">
-          <div className="pb-3 border-b border-[#232f36]">
-            <h3 className="text-base font-bold text-white">Configured Services</h3>
-            <p className="text-xs text-[#8095a2] mt-0.5">Offered services &amp; pricing</p>
+        <div className="lg:col-span-4 clean-card p-6 space-y-4">
+          <div className="pb-3 border-b border-slate-200">
+            <h3 className="text-sm font-bold text-slate-900">Configured Services</h3>
+            <p className="text-xs text-slate-500 mt-0.5">Offered services &amp; pricing</p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {servicesCatalogue.map((srv, i) => (
               <div
                 key={i}
-                className="p-4 rounded-2xl bg-[#13191d] border border-[#222e35] flex items-center justify-between"
+                className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between"
               >
                 <div>
-                  <div className="text-sm font-semibold text-white">{srv.name}</div>
-                  <div className="text-xs text-[#718590] mt-0.5">
+                  <div className="text-xs font-semibold text-slate-900">{srv.name}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
                     {srv.duration} · {srv.staff}
                   </div>
                 </div>
-                <div className="text-sm font-bold text-[#46bd3b] font-mono">{srv.price}</div>
+                <div className="text-xs font-bold text-slate-900 font-mono">{srv.price}</div>
               </div>
             ))}
           </div>
         </div>
 
         {/* Right Column: Scheduled Bookings (8 cols) */}
-        <div className="lg:col-span-8 rounded-3xl bg-[#182126] border border-[#26343d] overflow-hidden">
-          <div className="p-6 border-b border-[#232f36] flex justify-between items-center">
+        <div className="lg:col-span-8 clean-card overflow-hidden">
+          <div className="p-5 border-b border-slate-200 flex justify-between items-center">
             <div>
-              <h3 className="text-base font-bold text-white">Upcoming Bookings</h3>
-              <p className="text-xs text-[#8095a2]">Live appointments received from web &amp; chat widgets.</p>
+              <h3 className="text-sm font-bold text-slate-900">Upcoming Bookings</h3>
+              <p className="text-xs text-slate-500">Live appointments received from web &amp; chat widgets.</p>
             </div>
-            <span className="text-xs font-mono text-[#46bd3b] font-bold">
+            <span className="text-xs font-mono text-slate-700 font-bold bg-slate-100 px-2.5 py-0.5 rounded border border-slate-200">
               {bookings.length} Booked
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#141b20] text-[#718590] uppercase font-mono text-[10px] border-b border-[#232f36]">
+              <thead className="bg-slate-50 text-slate-600 uppercase font-mono text-[10px] border-b border-slate-200">
                 <tr>
-                  <th className="py-4 px-6">Client</th>
-                  <th className="py-4 px-6">Service</th>
-                  <th className="py-4 px-6">Staff</th>
-                  <th className="py-4 px-6">Slot</th>
-                  <th className="py-4 px-6">Price</th>
-                  <th className="py-4 px-6">Status</th>
+                  <th className="py-3 px-5 font-semibold">Client</th>
+                  <th className="py-3 px-5 font-semibold">Service</th>
+                  <th className="py-3 px-5 font-semibold">Staff</th>
+                  <th className="py-3 px-5 font-semibold">Slot</th>
+                  <th className="py-3 px-5 font-semibold">Price</th>
+                  <th className="py-3 px-5 font-semibold">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1f282e] text-[#d6e0e6]">
+              <tbody className="divide-y divide-slate-100 text-slate-700">
                 {bookings.map((b) => (
-                  <tr key={b.id} className="hover:bg-[#1b2328] transition-colors">
-                    <td className="py-4 px-6 font-semibold text-white">
+                  <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-3 px-5 font-medium text-slate-900">
                       <div>{b.clientName}</div>
-                      <div className="text-[11px] text-[#718590] font-mono">{b.clientPhone}</div>
+                      <div className="text-[11px] text-slate-500 font-mono">{b.clientPhone}</div>
                     </td>
-                    <td className="py-4 px-6 text-slate-200">{b.serviceName}</td>
-                    <td className="py-4 px-6 text-[#8c9fa9]">{b.staffMember}</td>
-                    <td className="py-4 px-6 font-mono text-cyan-400">
+                    <td className="py-3 px-5 text-slate-700">{b.serviceName}</td>
+                    <td className="py-3 px-5 text-slate-500">{b.staffMember}</td>
+                    <td className="py-3 px-5 font-mono text-slate-800">
                       {b.date} · {b.time}
                     </td>
-                    <td className="py-4 px-6 font-mono text-[#46bd3b] font-bold">{b.price}</td>
-                    <td className="py-4 px-6">
-                      <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#46bd3b]/15 text-[#46bd3b]">
+                    <td className="py-3 px-5 font-mono text-slate-900 font-bold">{b.price}</td>
+                    <td className="py-3 px-5">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
                         {b.status}
                       </span>
                     </td>
@@ -170,28 +167,28 @@ export const BookingSystem: React.FC<BookingSystemProps> = ({
 
       {/* Client-Facing Booking Widget Modal */}
       {showClientWidgetModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-3xl bg-[#182126] border border-[#2c3b44] p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 my-8">
-            <div className="flex items-center justify-between pb-3 border-b border-[#232f36]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-xl bg-white border border-slate-200 p-6 sm:p-7 shadow-2xl space-y-4 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div>
-                <span className="text-[10px] font-mono text-[#46bd3b] uppercase">Customer Widget</span>
-                <h3 className="text-lg font-bold text-white">Book an Appointment</h3>
+                <span className="text-[10px] font-mono text-slate-500 uppercase">Interactive Preview</span>
+                <h3 className="text-base font-bold text-slate-900">Book an Appointment</h3>
               </div>
               <button
                 onClick={() => setShowClientWidgetModal(false)}
-                className="text-xs text-[#8095a2] hover:text-white cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >
-                ✕ Close
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCompleteTestBooking} className="space-y-4">
+            <form onSubmit={handleCompleteTestBooking} className="space-y-3.5">
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">Select Service</label>
+                <label className="text-xs font-medium text-slate-700 block mb-1">Select Service</label>
                 <select
                   value={selectedService}
                   onChange={(e) => setSelectedService(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                  className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                 >
                   {servicesCatalogue.map((s, i) => (
                     <option key={i} value={s.name}>
@@ -203,21 +200,21 @@ export const BookingSystem: React.FC<BookingSystemProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Date</label>
+                  <label className="text-xs font-medium text-slate-700 block mb-1">Date</label>
                   <input
                     type="date"
                     value={selectedDate}
                     onChange={(e) => setSelectedDate(e.target.value)}
-                    className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                    className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Time</label>
+                  <label className="text-xs font-medium text-slate-700 block mb-1">Time</label>
                   <select
                     value={selectedTimeSlot}
                     onChange={(e) => setSelectedTimeSlot(e.target.value)}
-                    className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                    className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                   >
                     <option value="09:30 AM">09:30 AM</option>
                     <option value="11:00 AM">11:00 AM</option>
@@ -227,27 +224,27 @@ export const BookingSystem: React.FC<BookingSystemProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-3 pt-2 border-t border-[#232f36]">
+              <div className="space-y-2.5 pt-2 border-t border-slate-200">
                 <input
                   type="text"
                   required
-                  placeholder="Your Name (e.g. Jessica Taylor)"
+                  placeholder="Full Name (e.g. Jessica Taylor)"
                   value={clientNameInput}
                   onChange={(e) => setClientNameInput(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                  className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                 />
                 <input
                   type="tel"
                   placeholder="Phone number"
                   value={clientPhoneInput}
                   onChange={(e) => setClientPhoneInput(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#13191d] border border-[#28373f] text-xs text-white focus:outline-none focus:border-[#46bd3b]"
+                  className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-[#46bd3b] hover:bg-[#3ea934] text-black font-bold text-xs transition-all shadow-[0_0_20px_rgba(70,189,59,0.25)] cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition-all shadow-xs cursor-pointer"
               >
                 Confirm Appointment &amp; Sync to Dashboard
               </button>
