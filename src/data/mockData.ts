@@ -1,3 +1,5 @@
+import { BRAND } from '../config/brand'
+
 export interface BusinessProfile {
   id: string
   name: string
@@ -99,7 +101,7 @@ export const INITIAL_SEO_ISSUES: SeoIssue[] = [
     scoreImpact: 8,
     description: '3 primary landing pages lack meta descriptions and social preview tags, causing reduced search CTR by 24%.',
     fixed: false,
-    aiSolution: 'GrowthPilot AI has synthesized high-converting meta descriptions with localized intent keywords.',
+    aiSolution: `${BRAND.name} has synthesized high-converting meta descriptions with localized intent keywords.`,
     snippetCode: `<meta name="description" content="Affordable & reliable commercial & residential furniture moving across Auckland. Instant online quotes with Paul Movers." />\n<meta property="og:title" content="Auckland Professional Moving & Packing | Paul Movers" />\n<meta property="og:type" content="business.business" />`,
   },
   {

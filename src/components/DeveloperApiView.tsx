@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { BusinessProfile } from '../data/mockData'
+import { BRAND } from '../config/brand'
 
 interface DeveloperApiViewProps {
   currentProfile: BusinessProfile
@@ -119,12 +120,12 @@ export const DeveloperApiView: React.FC<DeveloperApiViewProps> = ({ currentProfi
   const getCodeSnippet = () => {
     const ep = currentEndpointInfo
     if (codeLang === 'curl') {
-      return `curl -X ${ep.method} "https://api.growthpilot.ai${ep.path}" \\
+      return `curl -X ${ep.method} "https://api.${BRAND.domain}${ep.path}" \\
   -H "Authorization: Bearer ${apiKey}" \\
   -H "Content-Type: application/json" \\
   -d '${JSON.stringify(ep.body)}'`
     } else if (codeLang === 'js') {
-      return `const response = await fetch("https://api.growthpilot.ai${ep.path}", {
+      return `const response = await fetch("https://api.${BRAND.domain}${ep.path}", {
   method: "${ep.method}",
   headers: {
     "Authorization": "Bearer ${apiKey}",
@@ -138,7 +139,7 @@ console.log(data);`
     } else {
       return `import requests
 
-url = "https://api.growthpilot.ai${ep.path}"
+url = "https://api.${BRAND.domain}${ep.path}"
 headers = {"Authorization": "Bearer ${apiKey}"}
 response = requests.${ep.method.toLowerCase()}(url, json=${JSON.stringify(ep.body)}, headers=headers)
 print(response.json())`
@@ -159,7 +160,7 @@ print(response.json())`
               Headless Engine API &amp; Webhooks
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-              Connect external web frontends into GrowthPilot AI's business logic, booking scheduler, and form intakes via standard REST APIs.
+              Connect external web frontends into {BRAND.name}&apos;s business logic, booking scheduler, and form intakes via standard REST APIs.
             </p>
           </div>
 
@@ -228,7 +229,7 @@ print(response.json())`
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
             <div>
               <div className="text-xs font-mono font-bold text-slate-900">
-                https://api.growthpilot.ai{currentEndpointInfo.path}
+                https://api.{BRAND.domain}{currentEndpointInfo.path}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">{currentEndpointInfo.description}</p>
             </div>

@@ -1,3 +1,5 @@
+'use client'
+
 import React, { useState } from 'react'
 import { Navbar } from './components/Navbar'
 import { Sidebar, NavTabId } from './components/Sidebar'

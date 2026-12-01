@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { FormSubmission, BusinessProfile } from '../data/mockData'
+import { BRAND } from '../config/brand'
 
 interface FormQuoteBuilderProps {
   currentProfile: BusinessProfile
@@ -53,7 +54,7 @@ export const FormQuoteBuilder: React.FC<FormQuoteBuilderProps> = ({
   }
 
   const handleCopyEmbedCode = () => {
-    const code = `<!-- GrowthPilot Embedded Quote Widget -->\n<div id="growthpilot-quote-widget" data-form-id="gp-${currentProfile.id}"></div>\n<script src="https://cdn.growthpilot.ai/v1/widget.js" async></script>`
+    const code = `<!-- ${BRAND.name} Embedded Quote Widget -->\n<div id="${BRAND.slug}-quote-widget" data-form-id="${BRAND.slug}-${currentProfile.id}"></div>\n<script src="https://cdn.${BRAND.domain}/v1/widget.js" async></script>`
     navigator.clipboard.writeText(code)
     setCopiedSnippet(true)
     setTimeout(() => setCopiedSnippet(false), 2000)

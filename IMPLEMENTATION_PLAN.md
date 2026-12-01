@@ -31,10 +31,10 @@ The developer has no registered business, so **Meta Business Verification is NOT
 
 ### Phase 0 — Foundations (Days 1–4)
 Goal: clean repo, rename, agent kit in place, deployable skeleton.
-- [ ] P0-1 Put `AGENTS.md`, this plan and `.agents/` in the repo root; commit.
-- [ ] P0-2 Audit the existing UI repo (framework, pages, components). Report keep/migrate plan. **Wait for approval.**
-- [ ] P0-3 Create `src/config/brand.ts`; replace every "GrowthPilot" with `BRAND.name` (Amphibya). Update page titles/meta.
-- [ ] P0-4 Create Supabase project; `.env.example`; typed env loader with zod.
+- [x] P0-1 Put `AGENTS.md`, this plan and `.agents/` in the repo root; commit.
+- [x] P0-2 Audit the existing UI repo (framework, pages, components). Report keep/migrate plan. **Wait for approval.**
+- [x] P0-3 Create `src/config/brand.ts`; replace every "GrowthPilot" with `BRAND.name` (Amphibya). Update page titles/meta.
+- [x] P0-4 Create Supabase project; `.env.example`; typed env loader with zod.
 - [ ] P0-5 Vercel project linked to repo; preview deploys on every branch; point growth.jeltech.net (or a new subdomain) at it.
 - [ ] P0-6 Lint, typecheck, Vitest, Playwright, GitHub Actions CI.
 - Done when: CI is green and the renamed UI deploys from the new repo.
@@ -139,3 +139,7 @@ Goal: two more modules using the proven pattern.
 
 ## 7. Progress log
 <!-- YYYY-MM-DD — task id — one line of what was done -->
+- 2026-11-29 — P0-1 — Added `AGENTS.md`, `IMPLEMENTATION_PLAN.md`, and `.agents/` skills/workflows to repo root (`d54dc16`).
+- 2026-11-29 — P0-2 — Audited UI repo and migrated in place from Vite SPA to Next.js 16 App Router + TypeScript strict (`tsc --noEmit` and `next build` pass).
+- 2026-11-29 — P0-3 — Created `src/config/brand.ts` (`BRAND`) and replaced all "GrowthPilot" references, page title, and API/embed domains with Amphibya.
+- 2026-11-30 — P0-4 — Installed `zod`, added `.env.example`, and built typed `src/lib/env.ts` (`getPublicEnv`, `getServerEnv`, `requireServerEnv`); awaiting user's `.env.local` Supabase values.

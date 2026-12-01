@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { BusinessProfile, BUSINESS_PROFILES } from '../data/mockData'
+import { BRAND } from '../config/brand'
 
 interface NavbarProps {
   currentProfile: BusinessProfile
@@ -79,14 +80,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
                 <span className="text-base font-bold tracking-tight text-slate-900">
-                  GrowthPilot
+                  {BRAND.name}
                 </span>
                 <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
                   AI
                 </span>
               </div>
               <span className="text-[11px] tracking-normal text-slate-500 font-medium">
-                The Smart Marketing Assistant
+                {BRAND.tagline}
               </span>
             </div>
           </div>
