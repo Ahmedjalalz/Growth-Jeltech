@@ -41,7 +41,7 @@ Goal: clean repo, rename, agent kit in place, deployable skeleton.
 
 ### Phase 1 — Core platform (Weeks 1–2)
 Goal: every later module plugs into this.
-- [ ] P1-1 Schema: `orgs`, `org_members` (roles: owner/admin/member), `org_modules`, `audit_log`, `ai_runs`, `jobs`. RLS on all. **Approval required.**
+- [x] P1-1 Schema: `orgs`, `org_members` (roles: owner/admin/member), `org_modules`, `audit_log`, `ai_runs`, `jobs`. RLS on all. **Approval required.**
 - [ ] P1-2 Supabase Auth (email + Google), org creation on signup, org switcher.
 - [ ] P1-3 Dashboard shell: sidebar generated from enabled modules; settings page with module toggles.
 - [ ] P1-4 `src/lib/ai/`: Gemini client, `generateStructured(schema, prompt)`, retry, `ai_runs` logging, mock implementation.
@@ -145,3 +145,4 @@ Goal: two more modules using the proven pattern.
 - 2026-11-30 — P0-4 — Installed `zod`, added `.env.example`, and built typed `src/lib/env.ts` (`getPublicEnv`, `getServerEnv`, `requireServerEnv`); awaiting user's `.env.local` Supabase values.
 - 2026-12-01 — P0-6 — Added ESLint (`eslint-config-next`), Vitest (`src/lib/env.test.ts`), Playwright (`e2e/home.spec.ts`), and `.github/workflows/ci.yml`; lint, typecheck, unit, e2e, and build all pass.
 - 2026-12-01 — P0-5 — Linked Vercel project to repo with environment variables and domain/preview deploys (completed by developer).
+- 2026-12-01 — P1-1 — Created `supabase/migrations/0001_core_multi_tenant.sql` with `orgs`, `org_members`, `org_modules`, `audit_log`, `ai_runs`, `jobs`, and RLS policies.
