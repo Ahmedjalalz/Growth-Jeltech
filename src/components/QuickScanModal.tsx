@@ -26,11 +26,11 @@ export const QuickScanModal: React.FC<QuickScanModalProps> = ({
   currentProfile,
   onScanCompleted,
 }) => {
-  if (!isOpen) return null
-
   const [step, setStep] = useState<number>(0)
   const [isRunning, setIsRunning] = useState(false)
   const [isFinished, setIsFinished] = useState(false)
+
+  if (!isOpen) return null
 
   const handleStartScan = () => {
     setIsRunning(true)

@@ -286,7 +286,7 @@ export const SmartAdsManager: React.FC<SmartAdsManagerProps> = ({
                         {ad.creativeType} · Hook Score: <strong className="text-slate-900">{ad.hookScore}/10</strong>
                       </div>
                       <p className="text-xs text-slate-600 line-clamp-2 mt-0.5 italic">
-                        "{ad.headline}"
+                        &ldquo;{ad.headline}&rdquo;
                       </p>
                     </div>
                   </div>
@@ -471,7 +471,7 @@ export const SmartAdsManager: React.FC<SmartAdsManagerProps> = ({
                 </button>
               </div>
               <p className="text-xs text-slate-700 italic leading-relaxed">
-                "{suggestedRewrite}"
+                &ldquo;{suggestedRewrite}&rdquo;
               </p>
             </div>
           </div>

@@ -73,7 +73,7 @@ Explain non-obvious decisions in 1–3 sentences. Prefer simple, boring solution
 - Renamed GrowthPilot AI → Amphibya; name centralised in `src/config/brand.ts`.
 
 ## 8. Current status
-Phase: 0 (in progress). Last completed task: P0-4 (`.env.example` + `zod` env loader in `src/lib/env.ts`).
+Phase: 0 complete (`P0-1`–`P0-6` done). Ready for Phase 1 (`P1-1`: core multi-tenant schema + RLS).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

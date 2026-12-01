@@ -35,8 +35,8 @@ Goal: clean repo, rename, agent kit in place, deployable skeleton.
 - [x] P0-2 Audit the existing UI repo (framework, pages, components). Report keep/migrate plan. **Wait for approval.**
 - [x] P0-3 Create `src/config/brand.ts`; replace every "GrowthPilot" with `BRAND.name` (Amphibya). Update page titles/meta.
 - [x] P0-4 Create Supabase project; `.env.example`; typed env loader with zod.
-- [ ] P0-5 Vercel project linked to repo; preview deploys on every branch; point growth.jeltech.net (or a new subdomain) at it.
-- [ ] P0-6 Lint, typecheck, Vitest, Playwright, GitHub Actions CI.
+- [x] P0-5 Vercel project linked to repo; preview deploys on every branch; point growth.jeltech.net (or a new subdomain) at it.
+- [x] P0-6 Lint, typecheck, Vitest, Playwright, GitHub Actions CI.
 - Done when: CI is green and the renamed UI deploys from the new repo.
 
 ### Phase 1 — Core platform (Weeks 1–2)
@@ -143,3 +143,5 @@ Goal: two more modules using the proven pattern.
 - 2026-11-29 — P0-2 — Audited UI repo and migrated in place from Vite SPA to Next.js 16 App Router + TypeScript strict (`tsc --noEmit` and `next build` pass).
 - 2026-11-29 — P0-3 — Created `src/config/brand.ts` (`BRAND`) and replaced all "GrowthPilot" references, page title, and API/embed domains with Amphibya.
 - 2026-11-30 — P0-4 — Installed `zod`, added `.env.example`, and built typed `src/lib/env.ts` (`getPublicEnv`, `getServerEnv`, `requireServerEnv`); awaiting user's `.env.local` Supabase values.
+- 2026-12-01 — P0-6 — Added ESLint (`eslint-config-next`), Vitest (`src/lib/env.test.ts`), Playwright (`e2e/home.spec.ts`), and `.github/workflows/ci.yml`; lint, typecheck, unit, e2e, and build all pass.
+- 2026-12-01 — P0-5 — Linked Vercel project to repo with environment variables and domain/preview deploys (completed by developer).

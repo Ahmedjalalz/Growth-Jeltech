@@ -189,7 +189,11 @@ export const RentalListingManager: React.FC<RentalListingManagerProps> = ({
               <div className="grid grid-cols-2 gap-2.5">
                 <select
                   value={newCategory}
-                  onChange={(e: any) => setNewCategory(e.target.value)}
+                  onChange={(e) =>
+                    setNewCategory(
+                      e.target.value as 'Supercar' | 'Luxury SUV' | 'Seaside Villa' | 'Penthouse'
+                    )
+                  }
                   className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                 >
                   <option value="Supercar">Supercar</option>
