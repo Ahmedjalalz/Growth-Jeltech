@@ -42,9 +42,9 @@ Goal: clean repo, rename, agent kit in place, deployable skeleton.
 ### Phase 1 — Core platform (Weeks 1–2)
 Goal: every later module plugs into this.
 - [x] P1-1 Schema: `orgs`, `org_members` (roles: owner/admin/member), `org_modules`, `audit_log`, `ai_runs`, `jobs`. RLS on all. **Approval required.**
-- [ ] P1-2 Supabase Auth (email + Google), org creation on signup, org switcher.
-- [ ] P1-3 Dashboard shell: sidebar generated from enabled modules; settings page with module toggles.
-- [ ] P1-4 `src/lib/ai/`: Gemini client, `generateStructured(schema, prompt)`, retry, `ai_runs` logging, mock implementation.
+- [x] P1-2 Supabase Auth (email + Google), org creation on signup, org switcher.
+- [x] P1-3 Dashboard shell: sidebar generated from enabled modules; settings page with module toggles.
+- [x] P1-4 `src/lib/ai/`: Gemini client, `generateStructured(schema, prompt)`, retry, `ai_runs` logging, mock implementation.
 - [ ] P1-5 Job system: `jobs` table, `/api/jobs/run` worker (batch, idempotent, locked), `pg_cron` trigger.
 - [ ] P1-6 RLS test suite: user A cannot read/write org B (automated).
 - Done when: two test users in two orgs see only their own data; AI helper returns validated JSON.
@@ -146,3 +146,6 @@ Goal: two more modules using the proven pattern.
 - 2026-12-01 — P0-6 — Added ESLint (`eslint-config-next`), Vitest (`src/lib/env.test.ts`), Playwright (`e2e/home.spec.ts`), and `.github/workflows/ci.yml`; lint, typecheck, unit, e2e, and build all pass.
 - 2026-12-01 — P0-5 — Linked Vercel project to repo with environment variables and domain/preview deploys (completed by developer).
 - 2026-12-01 — P1-1 — Created `supabase/migrations/0001_core_multi_tenant.sql` with `orgs`, `org_members`, `org_modules`, `audit_log`, `ai_runs`, `jobs`, and RLS policies.
+- 2026-12-01 — P1-2 — Added `@supabase/supabase-js` + `@supabase/ssr`, auth routes (`/login`, `/auth/callback`, `/onboarding`), session middleware, and org switcher/creation in `Navbar` + `App`.
+- 2026-12-01 — P1-3 — Updated `Sidebar` to render dynamically from enabled `activeModules` and added `SettingsView` with accessible module toggles.
+- 2026-12-02 — P1-4 — Installed `@google/genai` and built `src/lib/ai/` (`generateStructured`, retry, mock provider, `ai_runs` logger) with unit tests.

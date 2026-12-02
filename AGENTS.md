@@ -73,7 +73,7 @@ Explain non-obvious decisions in 1–3 sentences. Prefer simple, boring solution
 - Renamed GrowthPilot AI → Amphibya; name centralised in `src/config/brand.ts`.
 
 ## 8. Current status
-Phase: 1 (in progress). Last completed task: P1-1 (core multi-tenant schema + RLS in `supabase/migrations/0001_core_multi_tenant.sql`). Next: P1-2 (Supabase Auth + org creation/switcher).
+Phase: 1 (in progress). Last completed task: P1-4 (`src/lib/ai/` Gemini client + structured output + `ai_runs` logging). Next: P1-5 (Job system: `jobs` worker + `pg_cron`).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

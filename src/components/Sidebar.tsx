@@ -10,6 +10,7 @@ import {
   Code2,
   Sliders,
   ChevronRight,
+  Settings,
 } from 'lucide-react'
 import { BusinessProfile } from '../data/mockData'
 
@@ -22,6 +23,7 @@ export type NavTabId =
   | 'forms'
   | 'rentals'
   | 'api'
+  | 'settings'
   | 'modules'
 
 interface SidebarProps {
@@ -37,11 +39,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentProfile,
   unreadLeadCount,
 }) => {
-  const coreModules: { id: NavTabId; label: string; icon: React.ElementType; badge?: string }[] = [
+  const coreModules: {
+    id: NavTabId
+    label: string
+    icon: React.ElementType
+    badge?: string
+    enabledKey?: keyof BusinessProfile['activeModules']
+  }[] = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'seo', label: 'SEO Intelligence', icon: Search, badge: '84%' },
-    { id: 'ads', label: 'Meta Ads Manager', icon: Megaphone, badge: '4.6x' },
-    { id: 'leads', label: 'Unified Inbox', icon: MessageSquare, badge: unreadLeadCount > 0 ? `${unreadLeadCount}` : undefined },
+    { id: 'seo', label: 'SEO Intelligence', icon: Search, badge: '84%', enabledKey: 'seo' },
+    { id: 'ads', label: 'Meta Ads Manager', icon: Megaphone, badge: '4.6x', enabledKey: 'ads' },
+    {
+      id: 'leads',
+      label: 'Unified Inbox',
+      icon: MessageSquare,
+      badge: unreadLeadCount > 0 ? `${unreadLeadCount}` : undefined,
+      enabledKey: 'leads',
+    },
   ]
 
   const featureModules: {
@@ -74,6 +88,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ]
 
+  const visibleCoreModules = coreModules.filter(
+    (item) => !item.enabledKey || currentProfile.activeModules[item.enabledKey]
+  )
+  const visibleFeatureModules = featureModules.filter(
+    (item) => currentProfile.activeModules[item.enabledKey]
+  )
+
   return (
     <aside className="w-68 shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between select-none">
       <div className="p-4 space-y-6 overflow-y-auto">
@@ -83,7 +104,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             Growth Engine
           </div>
           <div className="space-y-0.5">
-            {coreModules.map((item) => {
+            {visibleCoreModules.map((item) => {
               const Icon = item.icon
               const isActive = currentTab === item.id
               return (
@@ -117,76 +138,94 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* Business Operational Modules */}
+        {/* Business Operational Modules (generated from enabled modules) */}
         <div>
           <div className="px-3 mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
             <span>Business Modules</span>
             <button
-              onClick={() => onSelectTab('modules')}
+              onClick={() => onSelectTab('settings')}
               className="text-blue-600 hover:text-blue-700 hover:underline cursor-pointer flex items-center gap-1 text-[11px] font-medium"
             >
               <Sliders className="w-3 h-3" />
               Configure
             </button>
           </div>
-          <div className="space-y-0.5">
-            {featureModules.map((item) => {
-              const Icon = item.icon
-              const isEnabled = currentProfile.activeModules[item.enabledKey]
-              const isActive = currentTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-all cursor-pointer text-left ${
-                    isActive
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
-                    <div className="truncate">
-                      <div className={`text-xs font-medium truncate ${isActive ? 'text-white' : 'text-slate-900'}`}>{item.label}</div>
-                      <div className={`text-[10px] truncate ${isActive ? 'text-slate-300' : 'text-slate-500'}`}>{item.sublabel}</div>
-                    </div>
-                  </div>
-                  <span
-                    className={`text-[9px] px-1.5 py-0.5 rounded font-mono ml-2 shrink-0 font-semibold ${
+          {visibleFeatureModules.length > 0 ? (
+            <div className="space-y-0.5">
+              {visibleFeatureModules.map((item) => {
+                const Icon = item.icon
+                const isActive = currentTab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onSelectTab(item.id)}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-all cursor-pointer text-left ${
                       isActive
-                        ? isEnabled ? 'bg-slate-800 text-emerald-300' : 'bg-slate-800 text-slate-400'
-                        : isEnabled
-                          ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
-                          : 'text-slate-400 bg-slate-100'
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    {isEnabled ? 'ACTIVE' : 'OFF'}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                      <div className="truncate">
+                        <div className={`text-xs font-medium truncate ${isActive ? 'text-white' : 'text-slate-900'}`}>
+                          {item.label}
+                        </div>
+                        <div className={`text-[10px] truncate ${isActive ? 'text-slate-300' : 'text-slate-500'}`}>
+                          {item.sublabel}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <button
+              onClick={() => onSelectTab('settings')}
+              className="w-full px-3 py-2.5 rounded-lg border border-dashed border-slate-200 text-left text-[11px] text-slate-500 hover:border-slate-300 hover:text-slate-700 cursor-pointer"
+            >
+              No business modules enabled. Click to enable in Settings.
+            </button>
+          )}
         </div>
 
-        {/* Developer Integration */}
+        {/* Developer & Settings */}
         <div>
           <div className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Developer &amp; Embeds
+            Platform
           </div>
-          <button
-            onClick={() => onSelectTab('api')}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-              currentTab === 'api'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <Code2 className={`w-4 h-4 ${currentTab === 'api' ? 'text-white' : 'text-slate-500'}`} />
-              <span className="text-xs font-medium">Headless API &amp; Embeds</span>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 opacity-60" />
-          </button>
+          <div className="space-y-0.5">
+            <button
+              onClick={() => onSelectTab('api')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                currentTab === 'api'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Code2 className={`w-4 h-4 ${currentTab === 'api' ? 'text-white' : 'text-slate-500'}`} />
+                <span className="text-xs font-medium">Headless API &amp; Embeds</span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+            </button>
+
+            <button
+              onClick={() => onSelectTab('settings')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                currentTab === 'settings'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Settings className={`w-4 h-4 ${currentTab === 'settings' ? 'text-white' : 'text-slate-500'}`} />
+                <span className="text-xs font-medium">Settings &amp; Modules</span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+            </button>
+          </div>
         </div>
       </div>
 

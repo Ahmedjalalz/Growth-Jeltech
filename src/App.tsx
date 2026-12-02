@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Navbar } from './components/Navbar'
 import { Sidebar, NavTabId } from './components/Sidebar'
 import { DashboardOverview } from './components/DashboardOverview'
@@ -11,6 +12,7 @@ import { BookingSystem } from './components/BookingSystem'
 import { FormQuoteBuilder } from './components/FormQuoteBuilder'
 import { RentalListingManager } from './components/RentalListingManager'
 import { DeveloperApiView } from './components/DeveloperApiView'
+import { SettingsView } from './components/SettingsView'
 import { ModuleSettingsModal } from './components/ModuleSettingsModal'
 import { QuickScanModal } from './components/QuickScanModal'
 import {
@@ -30,8 +32,41 @@ import {
   FormSubmission,
   RentalListing,
 } from './data/mockData'
+import { createBrowserSupabaseClient, isSupabaseConfigured } from './lib/supabase/client'
+import { listUserOrgs, setOrgModuleEnabled, type ModuleKey, type OrgSummary } from './lib/orgs'
+
+function orgToProfile(org: OrgSummary): BusinessProfile {
+  const initials = org.name
+    .split(/\s+/)
+    .map((part) => part[0] ?? '')
+    .join('')
+    .toUpperCase()
+    .slice(0, 2) || 'AB'
+
+  return {
+    id: org.id,
+    name: org.name,
+    category: `${org.role.toUpperCase()} · ${org.timezone}`,
+    tagline: org.slug,
+    website: 'https://amphibya.com',
+    phone: '',
+    initials,
+    iconType: 'truck',
+    badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
+    activeModules: {
+      seo: org.modules.seo,
+      ads: org.modules.ads,
+      leads: org.modules.inbox,
+      bookings: org.modules.booking,
+      forms: org.modules.forms,
+      rentals: org.modules.rentals,
+    },
+  }
+}
 
 export const App: React.FC = () => {
+  const router = useRouter()
+  const [userEmail, setUserEmail] = useState<string | null>(null)
   // Profiles
   const [profiles, setProfiles] = useState<BusinessProfile[]>(BUSINESS_PROFILES)
   const [currentProfile, setCurrentProfile] = useState<BusinessProfile>(BUSINESS_PROFILES[0])
@@ -55,9 +90,50 @@ export const App: React.FC = () => {
   const [modulesModalOpen, setModulesModalOpen] = useState(false)
   const [quickScanModalOpen, setQuickScanModalOpen] = useState(false)
 
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return
+    let active = true
+
+    const loadSessionAndOrgs = async () => {
+      try {
+        const supabase = createBrowserSupabaseClient()
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+
+        if (!active || !user) return
+        setUserEmail(user.email ?? 'Signed in')
+
+        const orgs = await listUserOrgs(supabase)
+        if (!active) return
+
+        if (orgs.length === 0) {
+          router.push('/onboarding')
+          return
+        }
+
+        const mapped = orgs.map(orgToProfile)
+        const savedId = window.localStorage.getItem('amphibya_active_org_id')
+        const preferred = mapped.find((p) => p.id === savedId) ?? mapped[0]
+        setProfiles(mapped)
+        setCurrentProfile(preferred)
+      } catch {
+        // Keep demo fallback if Supabase session lookup fails
+      }
+    }
+
+    void loadSessionAndOrgs()
+    return () => {
+      active = false
+    }
+  }, [router])
+
   // Handlers
   const handleSelectProfile = (profile: BusinessProfile) => {
     setCurrentProfile(profile)
+    if (userEmail) {
+      window.localStorage.setItem('amphibya_active_org_id', profile.id)
+    }
     // If current tab is a disabled module for this profile, redirect to overview
     if (
       (currentTab === 'bookings' && !profile.activeModules.bookings) ||
@@ -66,6 +142,17 @@ export const App: React.FC = () => {
     ) {
       setCurrentTab('overview')
     }
+  }
+
+  const handleSignOut = async () => {
+    if (!isSupabaseConfigured()) return
+    const supabase = createBrowserSupabaseClient()
+    await supabase.auth.signOut()
+    window.localStorage.removeItem('amphibya_active_org_id')
+    setUserEmail(null)
+    setProfiles(BUSINESS_PROFILES)
+    setCurrentProfile(BUSINESS_PROFILES[0])
+    router.refresh()
   }
 
   const handleToggleAutopilot = () => {
@@ -104,9 +191,10 @@ export const App: React.FC = () => {
   }
 
   const handleToggleProfileModule = (moduleKey: keyof BusinessProfile['activeModules']) => {
+    const nextEnabled = !currentProfile.activeModules[moduleKey]
     const updatedModules = {
       ...currentProfile.activeModules,
-      [moduleKey]: !currentProfile.activeModules[moduleKey],
+      [moduleKey]: nextEnabled,
     }
 
     const updatedProfile = {
@@ -118,6 +206,19 @@ export const App: React.FC = () => {
     setProfiles((prev) =>
       prev.map((p) => (p.id === updatedProfile.id ? updatedProfile : p))
     )
+
+    if (userEmail && isSupabaseConfigured()) {
+      const dbModuleMap: Record<keyof BusinessProfile['activeModules'], ModuleKey> = {
+        seo: 'seo',
+        ads: 'ads',
+        leads: 'inbox',
+        bookings: 'booking',
+        forms: 'forms',
+        rentals: 'rentals',
+      }
+      const supabase = createBrowserSupabaseClient()
+      void setOrgModuleEnabled(supabase, currentProfile.id, dbModuleMap[moduleKey], nextEnabled)
+    }
   }
 
   const unreadLeadCount = leads.filter((l) => l.unread || l.status === 'Needs Reply').length
@@ -126,11 +227,14 @@ export const App: React.FC = () => {
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-slate-900 selection:text-white">
       {/* Top Navbar */}
       <Navbar
+        profiles={profiles}
         currentProfile={currentProfile}
         onSelectProfile={handleSelectProfile}
         autopilotEnabled={autopilotEnabled}
         onToggleAutopilot={handleToggleAutopilot}
         onOpenQuickScan={() => setQuickScanModalOpen(true)}
+        userEmail={userEmail}
+        onSignOut={handleSignOut}
       />
 
       {/* Main Layout Area */}
@@ -140,7 +244,7 @@ export const App: React.FC = () => {
           currentTab={currentTab}
           onSelectTab={(tab) => {
             if (tab === 'modules') {
-              setModulesModalOpen(true)
+              setCurrentTab('settings')
             } else {
               setCurrentTab(tab)
             }
@@ -157,7 +261,7 @@ export const App: React.FC = () => {
               ads={ads}
               leads={leads}
               seoIssues={seoIssues}
-              onNavigate={(tab) => setCurrentTab(tab)}
+              onNavigate={(tab) => setCurrentTab(tab === 'modules' ? 'settings' : tab)}
               onRunAudit={() => setCurrentTab('seo')}
               onAutoFixSeo={() => {}}
             />
@@ -214,6 +318,14 @@ export const App: React.FC = () => {
 
           {currentTab === 'api' && (
             <DeveloperApiView currentProfile={currentProfile} />
+          )}
+
+          {currentTab === 'settings' && (
+            <SettingsView
+              currentProfile={currentProfile}
+              userEmail={userEmail}
+              onToggleModule={handleToggleProfileModule}
+            />
           )}
         </main>
       </div>

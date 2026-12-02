@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import Link from 'next/link'
 import {
   Compass,
   Bot,
@@ -12,24 +13,33 @@ import {
   Scissors,
   Car,
   X,
+  Plus,
+  LogIn,
+  LogOut,
 } from 'lucide-react'
-import { BusinessProfile, BUSINESS_PROFILES } from '../data/mockData'
+import { BusinessProfile } from '../data/mockData'
 import { BRAND } from '../config/brand'
 
 interface NavbarProps {
+  profiles: BusinessProfile[]
   currentProfile: BusinessProfile
   onSelectProfile: (profile: BusinessProfile) => void
   autopilotEnabled: boolean
   onToggleAutopilot: () => void
   onOpenQuickScan: () => void
+  userEmail: string | null
+  onSignOut?: () => void
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
+  profiles,
   currentProfile,
   onSelectProfile,
   autopilotEnabled,
   onToggleAutopilot,
   onOpenQuickScan,
+  userEmail,
+  onSignOut,
 }) => {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -117,10 +127,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             {profileDropdownOpen && (
               <div className="absolute left-0 mt-2 w-80 rounded-xl bg-white border border-slate-200 shadow-xl p-2 z-50">
                 <div className="px-3 py-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Select Active Business Demo
+                  {userEmail ? 'Your Organizations' : 'Select Active Business Demo'}
                 </div>
                 <div className="space-y-1">
-                  {BUSINESS_PROFILES.map((p) => (
+                  {profiles.map((p) => (
                     <button
                       key={p.id}
                       onClick={() => {
@@ -150,6 +160,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </button>
                   ))}
                 </div>
+                {userEmail && (
+                  <div className="mt-2 pt-2 border-t border-slate-100">
+                    <Link
+                      href="/onboarding"
+                      onClick={() => setProfileDropdownOpen(false)}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Create New Business</span>
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -239,6 +261,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
           </div>
+
+          {userEmail ? (
+            <button
+              onClick={onSignOut}
+              title={`Signed in as ${userEmail}`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Sign Out</span>
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In</span>
+            </Link>
+          )}
         </div>
       </div>
     </header>
