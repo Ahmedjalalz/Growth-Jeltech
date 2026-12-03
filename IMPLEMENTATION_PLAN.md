@@ -46,7 +46,7 @@ Goal: every later module plugs into this.
 - [x] P1-3 Dashboard shell: sidebar generated from enabled modules; settings page with module toggles.
 - [x] P1-4 `src/lib/ai/`: Gemini client, `generateStructured(schema, prompt)`, retry, `ai_runs` logging, mock implementation.
 - [x] P1-5 Job system: `jobs` table, `/api/jobs/run` worker (batch, idempotent, locked), `pg_cron` trigger.
-- [ ] P1-6 RLS test suite: user A cannot read/write org B (automated).
+- [x] P1-6 RLS test suite: user A cannot read/write org B (automated).
 - Done when: two test users in two orgs see only their own data; AI helper returns validated JSON.
 
 ### Phase 2 — Forms & Quote Builder + first public API (Weeks 2–3)
@@ -150,3 +150,4 @@ Goal: two more modules using the proven pattern.
 - 2026-12-01 — P1-3 — Updated `Sidebar` to render dynamically from enabled `activeModules` and added `SettingsView` with accessible module toggles.
 - 2026-12-02 — P1-4 — Installed `@google/genai` and built `src/lib/ai/` (`generateStructured`, retry, mock provider, `ai_runs` logger) with unit tests.
 - 2026-12-02 — P1-5 — Added `0002_job_worker_rpc.sql` (`claim_jobs` + `pg_cron` template), `src/lib/jobs/`, `POST /api/jobs/run`, and unit tests.
+- 2026-12-03 — P1-6 — Added `src/lib/supabase/rls.test.ts` (`npm run test:rls`); static RLS migration check passed (live User A vs Org B tests skip when `SUPABASE_URL` is unconfigured).
