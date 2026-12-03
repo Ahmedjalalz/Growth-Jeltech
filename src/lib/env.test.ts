@@ -17,7 +17,7 @@ describe('env loader', () => {
   })
 
   it('provides safe defaults for local/mock development', () => {
-    delete process.env.NEXT_PUBLIC_APP_URL
+    delete process.env.APP_URL
     delete process.env.USE_MOCK_PROVIDERS
     delete process.env.GEMINI_MODEL
     delete process.env.META_GRAPH_VERSION
@@ -25,14 +25,14 @@ describe('env loader', () => {
     const pub = getPublicEnv()
     const srv = getServerEnv()
 
-    expect(pub.NEXT_PUBLIC_APP_URL).toBe('http://localhost:3000')
+    expect(pub.APP_URL).toBe('http://localhost:3000')
     expect(srv.USE_MOCK_PROVIDERS).toBe(true)
     expect(srv.GEMINI_MODEL).toBe('gemini-4-hydrogen')
     expect(srv.META_GRAPH_VERSION).toBe('v21.0')
   })
 
-  it('rejects an invalid NEXT_PUBLIC_SUPABASE_URL', () => {
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'not-a-url'
+  it('rejects an invalid SUPABASE_URL', () => {
+    process.env.SUPABASE_URL = 'not-a-url'
     expect(() => getPublicEnv()).toThrow(/Invalid public environment configuration/)
   })
 

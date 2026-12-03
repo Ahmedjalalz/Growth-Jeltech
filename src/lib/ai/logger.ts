@@ -9,7 +9,7 @@ import type { AiRunRecord } from './types'
 export async function logAiRun(record: AiRunRecord): Promise<void> {
   try {
     const env = getServerEnv()
-    if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
       return
     }
 

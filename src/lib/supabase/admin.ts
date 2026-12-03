@@ -10,7 +10,7 @@ export function createAdminSupabaseClient(): SupabaseClient {
     throw new Error('createAdminSupabaseClient() must only be called on the server.')
   }
 
-  const url = requireServerEnv('NEXT_PUBLIC_SUPABASE_URL')
+  const url = requireServerEnv('SUPABASE_URL')
   const serviceRoleKey = requireServerEnv('SUPABASE_SERVICE_ROLE_KEY')
 
   return createClient(url, serviceRoleKey, {

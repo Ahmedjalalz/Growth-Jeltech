@@ -45,7 +45,7 @@ Goal: every later module plugs into this.
 - [x] P1-2 Supabase Auth (email + Google), org creation on signup, org switcher.
 - [x] P1-3 Dashboard shell: sidebar generated from enabled modules; settings page with module toggles.
 - [x] P1-4 `src/lib/ai/`: Gemini client, `generateStructured(schema, prompt)`, retry, `ai_runs` logging, mock implementation.
-- [ ] P1-5 Job system: `jobs` table, `/api/jobs/run` worker (batch, idempotent, locked), `pg_cron` trigger.
+- [x] P1-5 Job system: `jobs` table, `/api/jobs/run` worker (batch, idempotent, locked), `pg_cron` trigger.
 - [ ] P1-6 RLS test suite: user A cannot read/write org B (automated).
 - Done when: two test users in two orgs see only their own data; AI helper returns validated JSON.
 
@@ -149,3 +149,4 @@ Goal: two more modules using the proven pattern.
 - 2026-12-01 — P1-2 — Added `@supabase/supabase-js` + `@supabase/ssr`, auth routes (`/login`, `/auth/callback`, `/onboarding`), session middleware, and org switcher/creation in `Navbar` + `App`.
 - 2026-12-01 — P1-3 — Updated `Sidebar` to render dynamically from enabled `activeModules` and added `SettingsView` with accessible module toggles.
 - 2026-12-02 — P1-4 — Installed `@google/genai` and built `src/lib/ai/` (`generateStructured`, retry, mock provider, `ai_runs` logger) with unit tests.
+- 2026-12-02 — P1-5 — Added `0002_job_worker_rpc.sql` (`claim_jobs` + `pg_cron` template), `src/lib/jobs/`, `POST /api/jobs/run`, and unit tests.

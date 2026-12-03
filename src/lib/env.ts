@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
 const publicEnvSchema = z.object({
-  NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
+  APP_URL: z.string().url().default('http://localhost:3000'),
+  SUPABASE_URL: z.string().url().optional(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
 })
 
@@ -40,8 +40,8 @@ function emptyToUndefined(value: string | undefined): string | undefined {
  */
 export function getPublicEnv(): PublicEnv {
   const parsed = publicEnvSchema.safeParse({
-    NEXT_PUBLIC_APP_URL: emptyToUndefined(process.env.NEXT_PUBLIC_APP_URL),
-    NEXT_PUBLIC_SUPABASE_URL: emptyToUndefined(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    APP_URL: emptyToUndefined(process.env.APP_URL),
+    SUPABASE_URL: emptyToUndefined(process.env.SUPABASE_URL),
     NEXT_PUBLIC_SUPABASE_ANON_KEY: emptyToUndefined(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   })
 
