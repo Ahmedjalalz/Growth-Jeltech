@@ -51,7 +51,7 @@ Goal: every later module plugs into this.
 
 ### Phase 2 — Forms & Quote Builder + first public API (Weeks 2–3)
 Goal: prove the module pattern end to end (this is the easiest module — use it to learn the workflow).
-- [ ] P2-1 Tables: `forms`, `form_fields` (JSON schema), `form_submissions`. RLS.
+- [x] P2-1 Tables: `forms`, `form_fields` (JSON schema), `form_submissions`. RLS.
 - [ ] P2-2 Builder UI: add/reorder fields (text, email, phone, select, date, file), preview.
 - [ ] P2-3 Public hosted form page `/f/[slug]` + embeddable script; spam protection (honeypot + rate limit).
 - [ ] P2-4 Submissions table in dashboard, status (new/contacted/won/lost), CSV export.
@@ -151,3 +151,4 @@ Goal: two more modules using the proven pattern.
 - 2026-12-02 — P1-4 — Installed `@google/genai` and built `src/lib/ai/` (`generateStructured`, retry, mock provider, `ai_runs` logger) with unit tests.
 - 2026-12-02 — P1-5 — Added `0002_job_worker_rpc.sql` (`claim_jobs` + `pg_cron` template), `src/lib/jobs/`, `POST /api/jobs/run`, and unit tests.
 - 2026-12-03 — P1-6 — Added `src/lib/supabase/rls.test.ts` (`npm run test:rls`); static RLS migration check passed (live User A vs Org B tests skip when `SUPABASE_URL` is unconfigured).
+- 2026-12-04 — P2-1 — Added `0003_forms_module.sql` (`forms`, `form_fields`, `form_submissions` + RLS), `src/modules/forms/schema.ts`, and schema/RLS tests.
