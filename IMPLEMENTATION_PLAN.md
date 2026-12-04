@@ -52,8 +52,8 @@ Goal: every later module plugs into this.
 ### Phase 2 — Forms & Quote Builder + first public API (Weeks 2–3)
 Goal: prove the module pattern end to end (this is the easiest module — use it to learn the workflow).
 - [x] P2-1 Tables: `forms`, `form_fields` (JSON schema), `form_submissions`. RLS.
-- [ ] P2-2 Builder UI: add/reorder fields (text, email, phone, select, date, file), preview.
-- [ ] P2-3 Public hosted form page `/f/[slug]` + embeddable script; spam protection (honeypot + rate limit).
+- [x] P2-2 Builder UI: add/reorder fields (text, email, phone, select, date, file), preview.
+- [x] P2-3 Public hosted form page `/f/[slug]` + embeddable script; spam protection (honeypot + rate limit).
 - [ ] P2-4 Submissions table in dashboard, status (new/contacted/won/lost), CSV export.
 - [ ] P2-5 Public API v1: `POST /api/v1/forms/:id/submissions`, `GET` list; API-key auth (hashed, shown once), scopes, rate limit.
 - [ ] P2-6 Demo: embed the form on one real external site and verify the submission lands in the dashboard.
@@ -152,3 +152,5 @@ Goal: two more modules using the proven pattern.
 - 2026-12-02 — P1-5 — Added `0002_job_worker_rpc.sql` (`claim_jobs` + `pg_cron` template), `src/lib/jobs/`, `POST /api/jobs/run`, and unit tests.
 - 2026-12-03 — P1-6 — Added `src/lib/supabase/rls.test.ts` (`npm run test:rls`); static RLS migration check passed (live User A vs Org B tests skip when `SUPABASE_URL` is unconfigured).
 - 2026-12-04 — P2-1 — Added `0003_forms_module.sql` (`forms`, `form_fields`, `form_submissions` + RLS), `src/modules/forms/schema.ts`, and schema/RLS tests.
+- 2026-12-04 — P2-2 — Built `src/modules/forms/service.ts` and upgraded `FormQuoteBuilder` with typed fields (`text`, `email`, `phone`, `select`, `date`, `file`), reordering, and live preview + E2E coverage.
+- 2026-12-04 — P2-3 — Added `/f/[slug]` hosted form, `/api/forms/[slug]/submit`, `/api/embed/forms.js`, honeypot + rate limiting (`src/lib/rate-limit.ts`), and unit/E2E tests.

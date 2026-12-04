@@ -302,6 +302,7 @@ export const App: React.FC = () => {
           {currentTab === 'forms' && (
             <FormQuoteBuilder
               currentProfile={currentProfile}
+              userEmail={userEmail}
               submissions={submissions}
               onAddSubmission={handleAddSubmission}
             />

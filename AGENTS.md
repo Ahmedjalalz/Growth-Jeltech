@@ -73,7 +73,7 @@ Explain non-obvious decisions in 1–3 sentences. Prefer simple, boring solution
 - Renamed GrowthPilot AI → Amphibya; name centralised in `src/config/brand.ts`.
 
 ## 8. Current status
-Phase: 2 (in progress). Last completed task: P2-1 (`forms`, `form_fields`, `form_submissions` schema + RLS). Next: P2-2 (Forms Builder UI).
+Phase: 2 (in progress). Last completed task: P2-3 (Public `/f/[slug]` form, `/api/embed/forms.js`, honeypot + rate limit). Next: P2-4 (Submissions table in dashboard, status workflow, CSV export).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
