@@ -11,18 +11,27 @@ import {
   ArrowUp,
   ArrowDown,
   Save,
+  Download,
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { FormSubmission, BusinessProfile } from '../data/mockData'
 import { BRAND } from '../config/brand'
-import type { CreateFormFieldInput, FormFieldType } from '../modules/forms/schema'
+import {
+  SUBMISSION_STATUSES,
+  type CreateFormFieldInput,
+  type FormFieldType,
+  type SubmissionStatus,
+} from '../modules/forms/schema'
 import {
   createOrgForm,
   listFormFields,
   listOrgForms,
+  listOrgSubmissions,
   makeFieldKey,
   reorderFields,
   saveFormFields,
+  submissionsToCsv,
+  updateSubmissionStatus,
 } from '../modules/forms/service'
 import { createBrowserSupabaseClient, isSupabaseConfigured } from '../lib/supabase/client'
 
@@ -31,6 +40,7 @@ interface FormQuoteBuilderProps {
   userEmail?: string | null
   submissions: FormSubmission[]
   onAddSubmission: (submission: FormSubmission) => void
+  onUpdateSubmissionStatus?: (id: string, status: FormSubmission['status']) => void
 }
 
 const BUILDER_FIELD_TYPES: { value: FormFieldType; label: string }[] = [
@@ -98,9 +108,12 @@ export const FormQuoteBuilder: React.FC<FormQuoteBuilderProps> = ({
   userEmail,
   submissions,
   onAddSubmission,
+  onUpdateSubmissionStatus,
 }) => {
   const [activeTab, setActiveTab] = useState<'submissions' | 'builder' | 'preview'>('submissions')
   const [copiedSnippet, setCopiedSnippet] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<'ALL' | SubmissionStatus>('ALL')
+  const [persistedSubmissions, setPersistedSubmissions] = useState<FormSubmission[] | null>(null)
 
   const [activeFormId, setActiveFormId] = useState<string | null>(null)
   const [activeFormSlug, setActiveFormSlug] = useState<string>('demo')
@@ -149,6 +162,27 @@ export const FormQuoteBuilder: React.FC<FormQuoteBuilderProps> = ({
             )
           }
         }
+
+        const orgSubs = await listOrgSubmissions(supabase, currentProfile.id)
+        if (!active) return
+        const formNameMap = new Map(orgForms.map((f) => [f.id, f.name]))
+        setPersistedSubmissions(
+          orgSubs.map((s) => ({
+            id: s.id,
+            formName: formNameMap.get(s.form_id) ?? 'Hosted Form',
+            submittedAt: new Date(s.created_at).toLocaleString(),
+            customerName: s.customer_name ?? 'Anonymous',
+            customerEmail: s.customer_email ?? '',
+            detailsSummary: Object.entries(s.answers)
+              .map(([k, v]) => `${k}: ${String(v)}`)
+              .join(' · '),
+            estimatedQuote:
+              s.estimated_quote_minor !== null
+                ? `${(s.estimated_quote_minor / 100).toFixed(2)} ${s.currency_code}`
+                : '—',
+            status: s.status,
+          }))
+        )
       } catch {
         // Keep local default fields if table isn't applied or empty
       }
@@ -260,13 +294,46 @@ export const FormQuoteBuilder: React.FC<FormQuoteBuilderProps> = ({
         customerEmail: previewValues.customer_email || 'customer@example.com',
         detailsSummary: summaryParts || 'Submitted from Form Preview',
         estimatedQuote: '$1,280 NZD',
-        status: 'Pending Review',
+        status: 'new',
       }
       onAddSubmission(newSub)
       setIsSubmitting(false)
       setActiveTab('submissions')
       confetti({ particleCount: 60, spread: 70 })
     }, 500)
+  }
+
+  const displayedSubmissions = persistedSubmissions ?? submissions
+  const filteredSubmissions =
+    statusFilter === 'ALL'
+      ? displayedSubmissions
+      : displayedSubmissions.filter((s) => s.status === statusFilter)
+
+  const handleStatusChange = async (id: string, nextStatus: SubmissionStatus) => {
+    if (persistedSubmissions) {
+      setPersistedSubmissions((prev) =>
+        prev ? prev.map((s) => (s.id === id ? { ...s, status: nextStatus } : s)) : prev
+      )
+      if (userEmail && isSupabaseConfigured()) {
+        const supabase = createBrowserSupabaseClient()
+        await updateSubmissionStatus(supabase, currentProfile.id, id, nextStatus)
+      }
+    } else {
+      onUpdateSubmissionStatus?.(id, nextStatus)
+    }
+  }
+
+  const handleExportCsv = () => {
+    const csv = submissionsToCsv(filteredSubmissions)
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `submissions-${activeFormSlug}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   }
 
   return (
@@ -339,14 +406,41 @@ export const FormQuoteBuilder: React.FC<FormQuoteBuilderProps> = ({
       {/* TAB 1: Submissions */}
       {activeTab === 'submissions' && (
         <div className="clean-card overflow-hidden">
-          <div className="p-5 border-b border-slate-200 flex justify-between items-center">
+          <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900">Received Submissions</h3>
-              <p className="text-xs text-slate-500">Inquiries submitted by customers from your website.</p>
+              <p className="text-xs text-slate-500">
+                Track lead status (`new` → `contacted` → `won`/`lost`) and export to CSV.
+              </p>
             </div>
-            <span className="text-xs font-mono text-slate-700 font-bold bg-slate-100 px-2.5 py-0.5 rounded border border-slate-200">
-              {submissions.length} Total
-            </span>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                {(['ALL', ...SUBMISSION_STATUSES] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium uppercase cursor-pointer transition-all ${
+                      statusFilter === st
+                        ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -362,7 +456,7 @@ export const FormQuoteBuilder: React.FC<FormQuoteBuilderProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {submissions.map((sub) => (
+                {filteredSubmissions.map((sub) => (
                   <tr key={sub.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-5 font-medium text-slate-900">
                       <div>{sub.customerName}</div>
@@ -373,9 +467,28 @@ export const FormQuoteBuilder: React.FC<FormQuoteBuilderProps> = ({
                     <td className="py-3 px-5 font-mono text-slate-900 font-bold">{sub.estimatedQuote}</td>
                     <td className="py-3 px-5 text-slate-500 font-mono">{sub.submittedAt}</td>
                     <td className="py-3 px-5">
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        {sub.status}
-                      </span>
+                      <select
+                        aria-label={`Status for ${sub.customerName}`}
+                        value={sub.status}
+                        onChange={(e) =>
+                          void handleStatusChange(sub.id, e.target.value as SubmissionStatus)
+                        }
+                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-md border uppercase cursor-pointer focus:outline-none ${
+                          sub.status === 'won'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : sub.status === 'contacted'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : sub.status === 'lost'
+                            ? 'bg-rose-50 text-rose-800 border-rose-200'
+                            : 'bg-blue-50 text-blue-800 border-blue-200'
+                        }`}
+                      >
+                        {SUBMISSION_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                   </tr>
                 ))}

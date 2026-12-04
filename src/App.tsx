@@ -173,6 +173,15 @@ export const App: React.FC = () => {
     setSubmissions((prev) => [submission, ...prev])
   }
 
+  const handleUpdateSubmissionStatus = (
+    id: string,
+    status: FormSubmission['status']
+  ) => {
+    setSubmissions((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, status } : s))
+    )
+  }
+
   const handleAddRental = (rental: RentalListing) => {
     setRentals((prev) => [rental, ...prev])
   }
@@ -305,6 +314,7 @@ export const App: React.FC = () => {
               userEmail={userEmail}
               submissions={submissions}
               onAddSubmission={handleAddSubmission}
+              onUpdateSubmissionStatus={handleUpdateSubmissionStatus}
             />
           )}
 

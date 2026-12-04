@@ -3,11 +3,14 @@ import {
   createFormFieldInputSchema,
   createFormInputSchema,
   createSubmissionInputSchema,
+  updateSubmissionStatusSchema,
   type CreateFormFieldInput,
   type CreateFormInput,
   type CreateSubmissionInput,
   type Form,
   type FormField,
+  type FormSubmission as DbFormSubmission,
+  type SubmissionStatus,
 } from './schema'
 
 export function makeSlug(name: string): string {
@@ -256,4 +259,84 @@ export async function submitPublicForm(
     orgId: published.form.org_id,
     formId: published.form.id,
   }
+}
+
+export async function listOrgSubmissions(
+  supabase: SupabaseClient,
+  orgId: string
+): Promise<DbFormSubmission[]> {
+  const { data, error } = await supabase
+    .from('form_submissions')
+    .select('*')
+    .eq('org_id', orgId)
+    .order('created_at', { ascending: false })
+
+  if (error) throw error
+  return (data ?? []) as DbFormSubmission[]
+}
+
+export async function updateSubmissionStatus(
+  supabase: SupabaseClient,
+  orgId: string,
+  submissionId: string,
+  status: SubmissionStatus
+): Promise<void> {
+  const parsed = updateSubmissionStatusSchema.parse({ status })
+  const { error } = await supabase
+    .from('form_submissions')
+    .update({ status: parsed.status })
+    .eq('org_id', orgId)
+    .eq('id', submissionId)
+
+  if (error) throw error
+}
+
+export interface CsvSubmissionRow {
+  id: string
+  formName: string
+  customerName: string
+  customerEmail: string
+  detailsSummary: string
+  estimatedQuote: string
+  status: string
+  submittedAt: string
+}
+
+function escapeCsvCell(value: string): string {
+  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`
+  }
+  return safe
+}
+
+export function submissionsToCsv(rows: CsvSubmissionRow[]): string {
+  const headers = [
+    'ID',
+    'Form',
+    'Customer Name',
+    'Customer Email',
+    'Summary',
+    'Estimated Quote',
+    'Status',
+    'Submitted',
+  ]
+  const lines = [
+    headers.join(','),
+    ...rows.map((r) =>
+      [
+        r.id,
+        r.formName,
+        r.customerName,
+        r.customerEmail,
+        r.detailsSummary,
+        r.estimatedQuote,
+        r.status,
+        r.submittedAt,
+      ]
+        .map((cell) => escapeCsvCell(String(cell ?? '')))
+        .join(',')
+    ),
+  ]
+  return lines.join('\r\n')
 }

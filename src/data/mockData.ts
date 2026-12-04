@@ -372,13 +372,13 @@ export interface FormSubmission {
   customerEmail: string
   detailsSummary: string
   estimatedQuote: string
-  status: 'Pending Review' | 'Quote Sent' | 'Accepted'
+  status: 'new' | 'contacted' | 'won' | 'lost'
 }
 
 export const INITIAL_SUBMISSIONS: FormSubmission[] = [
-  { id: 'sub-101', formName: 'Instant Move & Relocation Estimator', submittedAt: '18 mins ago', customerName: 'Cameron Bell', customerEmail: 'cameron.bell@gmail.com', detailsSummary: '3-Bed House (Remuera -> Mount Eden) · 2 flights of stairs · Needs packing boxes', estimatedQuote: '$1,150 NZD', status: 'Pending Review' },
-  { id: 'sub-102', formName: 'Instant Move & Relocation Estimator', submittedAt: '1 hour ago', customerName: 'Fiona MacLean', customerEmail: 'fiona.m@outlook.co.nz', detailsSummary: 'Studio Apartment · Heavy oak dining table · Ground floor access', estimatedQuote: '$480 NZD', status: 'Quote Sent' },
-  { id: 'sub-103', formName: 'Corporate Office Assessment', submittedAt: 'Yesterday', customerName: 'TechVanguard NZ', customerEmail: 'admin@techvanguard.nz', detailsSummary: '22 Desks · 3 Server Racks · Saturday overnight window', estimatedQuote: '$4,200 NZD', status: 'Accepted' },
+  { id: 'sub-101', formName: 'Instant Move & Relocation Estimator', submittedAt: '18 mins ago', customerName: 'Cameron Bell', customerEmail: 'cameron.bell@gmail.com', detailsSummary: '3-Bed House (Remuera -> Mount Eden) · 2 flights of stairs · Needs packing boxes', estimatedQuote: '$1,150 NZD', status: 'new' },
+  { id: 'sub-102', formName: 'Instant Move & Relocation Estimator', submittedAt: '1 hour ago', customerName: 'Fiona MacLean', customerEmail: 'fiona.m@outlook.co.nz', detailsSummary: 'Studio Apartment · Heavy oak dining table · Ground floor access', estimatedQuote: '$480 NZD', status: 'contacted' },
+  { id: 'sub-103', formName: 'Corporate Office Assessment', submittedAt: 'Yesterday', customerName: 'TechVanguard NZ', customerEmail: 'admin@techvanguard.nz', detailsSummary: '22 Desks · 3 Server Racks · Saturday overnight window', estimatedQuote: '$4,200 NZD', status: 'won' },
 ]
 
 export interface RentalListing {
