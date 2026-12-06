@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { SafeFetchError } from '../../../../lib/net/safe-fetch'
 import { listUserOrgs } from '../../../../lib/orgs'
 import { createServerSupabaseClient } from '../../../../lib/supabase/server'
 import { backlinkOpportunitiesInputSchema } from '../../../../modules/seo/schema'
@@ -64,17 +65,27 @@ export async function POST(request: Request) {
     const ctx = await resolveOrgContext(parsed.data.orgId)
     if ('error' in ctx) return ctx.error
 
-    const { record, cached } = await generateBacklinkOpportunities(ctx.supabase, ctx.org.id, {
-      businessName: parsed.data.businessName,
-      niche: parsed.data.niche,
-      location: parsed.data.location,
-      siteUrl: parsed.data.siteUrl,
-      auditId: parsed.data.auditId,
-      force: parsed.data.force,
-    })
+    const { record, cached, websiteContextUsed } = await generateBacklinkOpportunities(
+      ctx.supabase,
+      ctx.org.id,
+      {
+        businessName: parsed.data.businessName,
+        niche: parsed.data.niche,
+        location: parsed.data.location,
+        siteUrl: parsed.data.siteUrl,
+        auditId: parsed.data.auditId,
+        force: parsed.data.force,
+      }
+    )
 
-    return NextResponse.json({ ok: true, record, cached }, { status: cached ? 200 : 201 })
+    return NextResponse.json(
+      { ok: true, record, cached, websiteContextUsed },
+      { status: cached ? 200 : 201 }
+    )
   } catch (err) {
+    if (err instanceof SafeFetchError) {
+      return NextResponse.json({ ok: false, error: err.message, code: err.code }, { status: 400 })
+    }
     const message = err instanceof Error ? err.message : 'Failed to generate backlink opportunities'
     return NextResponse.json({ ok: false, error: message }, { status: 500 })
   }

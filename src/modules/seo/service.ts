@@ -11,6 +11,7 @@ import { getServerEnv } from '../../lib/env'
 import { enqueueJob } from '../../lib/jobs'
 import { safeFetch, validatePublicUrl, type SafeFetchOptions } from '../../lib/net/safe-fetch'
 import { analyzeCrawledSite } from './analyzer'
+import { buildBacklinkTargetUrls } from './backlink-links'
 import {
   checkLlmsTxtExists,
   checkSitemapExists,
@@ -924,6 +925,7 @@ export async function listKeywordResearch(
 export function computeBacklinkInputHash(input: {
   businessName: string
   niche: string
+  siteUrl?: string
   location?: string
 }): string {
   const payload = JSON.stringify({
@@ -931,25 +933,47 @@ export function computeBacklinkInputHash(input: {
     providerMode: getServerEnv().USE_MOCK_PROVIDERS ? 'mock' : 'live',
     businessName: input.businessName.trim().toLowerCase(),
     niche: input.niche.trim().toLowerCase(),
+    siteUrl: input.siteUrl?.trim().toLowerCase() ?? null,
     location: input.location?.trim().toLowerCase() ?? null,
   })
   return crypto.createHash('sha256').update(payload).digest('hex')
 }
 
 /**
- * Generates (or returns cached) white-hat backlink opportunities + manual outreach email drafts.
+ * Generates (or returns cached) white-hat backlink opportunities + verified target links + manual outreach email drafts.
  * Never performs automated posting or email sending.
  */
 export async function generateBacklinkOpportunities(
   supabase: SupabaseClient,
   orgId: string,
   input: BacklinkOpportunitiesInput,
-  options?: { aiProvider?: AiProvider }
-): Promise<{ record: SeoBacklinkOpportunityRecord; cached: boolean }> {
+  options?: { aiProvider?: AiProvider; fetchOptions?: SafeFetchOptions }
+): Promise<{
+  record: SeoBacklinkOpportunityRecord
+  cached: boolean
+  websiteContextUsed: WebsiteKeywordContext | null
+}> {
   const parsed = backlinkOpportunitiesInputSchema.parse(input)
+  const websiteContext = await extractWebsiteKeywordContext(
+    supabase,
+    orgId,
+    { auditId: parsed.auditId, websiteUrl: parsed.siteUrl },
+    options?.fetchOptions
+  )
+
+  const effectiveNiche = (
+    parsed.niche?.trim() ||
+    websiteContext?.siteKeywords.slice(0, 2).join(', ') ||
+    websiteContext?.siteTitles[0] ||
+    'local business'
+  ).slice(0, 160)
+
+  const effectiveSiteUrl = websiteContext?.websiteUrl ?? parsed.siteUrl
+
   const inputHash = computeBacklinkInputHash({
     businessName: parsed.businessName,
-    niche: parsed.niche,
+    niche: effectiveNiche,
+    siteUrl: effectiveSiteUrl,
     location: parsed.location,
   })
 
@@ -968,15 +992,18 @@ export async function generateBacklinkOpportunities(
       return {
         record: seoBacklinkOpportunityRecordSchema.parse(existing),
         cached: true,
+        websiteContextUsed: websiteContext,
       }
     }
   }
 
   const promptInput = {
     businessName: parsed.businessName,
-    niche: parsed.niche,
+    niche: effectiveNiche,
     location: parsed.location,
-    siteUrl: parsed.siteUrl,
+    siteUrl: effectiveSiteUrl,
+    siteTitles: websiteContext?.siteTitles,
+    siteKeywords: websiteContext?.siteKeywords,
   }
 
   const output = await generateStructured(
@@ -994,6 +1021,10 @@ export async function generateBacklinkOpportunities(
 
   const normalizedOpportunities = output.opportunities.map((opp) => ({
     ...opp,
+    targetUrls:
+      opp.targetUrls.length > 0
+        ? opp.targetUrls
+        : buildBacklinkTargetUrls(opp.targetType, effectiveNiche, parsed.location),
     manualOnly: true as const,
   }))
 
@@ -1003,7 +1034,7 @@ export async function generateBacklinkOpportunities(
       org_id: orgId,
       audit_id: parsed.auditId ?? null,
       business_name: parsed.businessName,
-      niche: parsed.niche,
+      niche: effectiveNiche,
       location: parsed.location ?? null,
       input_hash: inputHash,
       status: 'draft',
@@ -1019,6 +1050,7 @@ export async function generateBacklinkOpportunities(
   return {
     record: seoBacklinkOpportunityRecordSchema.parse(inserted),
     cached: false,
+    websiteContextUsed: websiteContext,
   }
 }
 

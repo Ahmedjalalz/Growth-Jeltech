@@ -228,15 +228,33 @@ export const BACKLINK_TARGET_TYPES = [
 ] as const
 export type BacklinkTargetType = (typeof BACKLINK_TARGET_TYPES)[number]
 
-export const backlinkOpportunitiesInputSchema = z.object({
-  businessName: z.string().trim().min(1, 'Business name is required').max(140),
-  niche: z.string().trim().min(2, 'Niche or industry is required').max(160),
-  location: z.string().trim().min(1).max(120).optional(),
-  siteUrl: z.string().url().optional(),
-  auditId: z.string().uuid().optional(),
-  force: z.boolean().optional(),
-})
+export const backlinkOpportunitiesInputSchema = z
+  .object({
+    businessName: z.string().trim().min(1, 'Business name is required').max(140),
+    niche: z.string().trim().max(160).optional(),
+    location: z.string().trim().min(1).max(120).optional(),
+    siteUrl: z.string().trim().max(2048).optional(),
+    auditId: z.string().uuid().optional(),
+    force: z.boolean().optional(),
+  })
+  .superRefine((val, ctx) => {
+    const hasNiche = Boolean(val.niche && val.niche.trim().length >= 2)
+    const hasSite = Boolean(val.siteUrl && val.siteUrl.trim().length >= 3)
+    const hasAudit = Boolean(val.auditId)
+    if (!hasNiche && !hasSite && !hasAudit) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide a website URL or a niche/industry to find backlink opportunities.',
+        path: ['niche'],
+      })
+    }
+  })
 export type BacklinkOpportunitiesInput = z.infer<typeof backlinkOpportunitiesInputSchema>
+
+export const backlinkTargetUrlSchema = z.object({
+  label: z.string().min(1).max(120),
+  url: z.string().url(),
+})
 
 export const backlinkOpportunityItemSchema = z.object({
   targetType: z.enum(BACKLINK_TARGET_TYPES),
@@ -246,6 +264,7 @@ export const backlinkOpportunityItemSchema = z.object({
   suggestedAnchorOrTopic: z.string().min(1).max(200),
   outreachSubject: z.string().min(1).max(160),
   outreachBody: z.string().min(20).max(2000),
+  targetUrls: z.array(backlinkTargetUrlSchema).default([]),
   manualOnly: z.literal(true).default(true),
 })
 

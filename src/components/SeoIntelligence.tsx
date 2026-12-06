@@ -23,6 +23,7 @@ import confetti from 'canvas-confetti'
 import type { BusinessProfile, KeywordItem, SeoIssue } from '../data/mockData'
 import type { DomainMetricsResult } from '../integrations/seo-metrics/types'
 import type { CompetitorSiteComparison, SiteExplorerReport } from '../modules/seo/analyzer'
+import { buildBacklinkTargetUrls } from '../modules/seo/backlink-links'
 import type {
   SeoArticleRecord,
   SeoAuditRecord,
@@ -107,8 +108,11 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
 
   // Backlinks state
   const [backlinkRuns, setBacklinkRuns] = useState<SeoBacklinkOpportunityRecord[]>([])
+  const [backlinkSiteUrl, setBacklinkSiteUrl] = useState('')
   const [backlinkNiche, setBacklinkNiche] = useState(
-    currentProfile.category && currentProfile.category !== 'General Business'
+    currentProfile.category &&
+      currentProfile.category !== 'General Business' &&
+      !currentProfile.category.includes('·')
       ? currentProfile.category
       : ''
   )
@@ -155,6 +159,7 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
             const latest = list[0]
             setUrlInput((prev) => prev || latest.seed_url)
             setKeywordWebsiteUrl((prev) => prev || latest.seed_url)
+            setBacklinkSiteUrl((prev) => prev || latest.seed_url)
             const detailRes = await fetch(
               `/api/seo/audits/${encodeURIComponent(latest.id)}?orgId=${encodeURIComponent(orgId)}`
             )
@@ -435,8 +440,9 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
     e.preventDefault()
     if (!isLiveOrg) return
     const niche = backlinkNiche.trim()
-    if (!niche) {
-      setBacklinkError('Enter your business niche or industry.')
+    const siteLink = backlinkSiteUrl.trim() || activeAudit?.seed_url || urlInput.trim()
+    if (!niche && !siteLink) {
+      setBacklinkError('Enter a website link or your business niche/industry.')
       return
     }
 
@@ -449,9 +455,9 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         body: JSON.stringify({
           orgId,
           businessName: currentProfile.name,
-          niche,
+          niche: niche || undefined,
           location: backlinkLocation.trim() || undefined,
-          siteUrl: activeAudit?.seed_url || urlInput.trim() || undefined,
+          siteUrl: siteLink || undefined,
           auditId: activeAudit?.id,
         }),
       })
@@ -1948,27 +1954,38 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         </div>
       )}
 
-      {/* TAB 4: BACKLINK OUTREACH */}
+      {/* TAB 6: BACKLINK OUTREACH */}
       {activeTab === 'backlinks' && (
         <div className="space-y-5">
           <form
             onSubmit={handleFindBacklinks}
-            className="clean-card p-5 bg-white flex flex-col sm:flex-row gap-3 items-end"
+            className="clean-card p-5 bg-white grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
           >
-            <div className="flex-1 w-full space-y-1">
+            <div className="md:col-span-4 space-y-1">
               <label className="text-xs font-semibold text-slate-700 block">
-                Business Niche / Industry
+                Website Link (reads live site services)
               </label>
               <input
-                type="text"
-                required
-                value={backlinkNiche}
-                onChange={(e) => setBacklinkNiche(e.target.value)}
-                placeholder="e.g. Logistics & Supply Chain"
+                type="url"
+                value={backlinkSiteUrl}
+                onChange={(e) => setBacklinkSiteUrl(e.target.value)}
+                placeholder="https://www.jdmileslogistics.com/"
                 className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900"
               />
             </div>
-            <div className="sm:w-56 w-full space-y-1">
+            <div className="md:col-span-3 space-y-1">
+              <label className="text-xs font-semibold text-slate-700 block">
+                Business Niche (optional if URL given)
+              </label>
+              <input
+                type="text"
+                value={backlinkNiche}
+                onChange={(e) => setBacklinkNiche(e.target.value)}
+                placeholder="Auto-detected from website"
+                className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900"
+              />
+            </div>
+            <div className="md:col-span-3 space-y-1">
               <label className="text-xs font-semibold text-slate-700 block">
                 Location (optional)
               </label>
@@ -1976,17 +1993,19 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
                 type="text"
                 value={backlinkLocation}
                 onChange={(e) => setBacklinkLocation(e.target.value)}
-                placeholder="e.g. Pakistan / Global"
+                placeholder="e.g. USA"
                 className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900"
               />
             </div>
-            <button
-              type="submit"
-              disabled={isGeneratingBacklinks || !isLiveOrg}
-              className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-60"
-            >
-              {isGeneratingBacklinks ? 'Finding...' : 'Find Opportunities'}
-            </button>
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                disabled={isGeneratingBacklinks || !isLiveOrg}
+                className="w-full px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer disabled:opacity-60"
+              >
+                {isGeneratingBacklinks ? 'Finding...' : 'Find Opportunities'}
+              </button>
+            </div>
           </form>
 
           {backlinkError && (
@@ -1997,65 +2016,98 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
 
           {!latestBacklinks ? (
             <div className="clean-card p-8 text-center text-xs text-slate-500 bg-white">
-              Enter your niche above to generate white-hat backlink opportunities and manual
-              outreach email drafts (no automated posting).
+              Paste your website link (or enter your niche) above to get clickable directory/prospect
+              links and manual outreach email drafts (no automated posting).
             </div>
           ) : (
             <div className="space-y-4">
-              {latestBacklinks.opportunities.map((opp, idx) => (
-                <div
-                  key={`${opp.opportunityTitle}-${idx}`}
-                  className="clean-card p-5 space-y-3 bg-white"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Link2 className="w-4 h-4 text-blue-600 shrink-0" />
-                        <h4 className="text-sm font-bold text-slate-900">
-                          {opp.opportunityTitle}
-                        </h4>
-                      </div>
-                      <p className="text-xs text-slate-600">{opp.relevanceReason}</p>
-                    </div>
-                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 shrink-0">
-                      {opp.targetType.replace(/_/g, ' ')} · Manual Only
-                    </span>
-                  </div>
+              {latestBacklinks.opportunities.map((opp, idx) => {
+                const targetLinks =
+                  opp.targetUrls && opp.targetUrls.length > 0
+                    ? opp.targetUrls
+                    : buildBacklinkTargetUrls(
+                        opp.targetType,
+                        latestBacklinks.niche,
+                        latestBacklinks.location
+                      )
 
-                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-800">
-                        Subject: {opp.outreachSubject}
+                return (
+                  <div
+                    key={`${opp.opportunityTitle}-${idx}`}
+                    className="clean-card p-5 space-y-3 bg-white"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Link2 className="w-4 h-4 text-blue-600 shrink-0" />
+                          <h4 className="text-sm font-bold text-slate-900">
+                            {opp.opportunityTitle}
+                          </h4>
+                        </div>
+                        <p className="text-xs text-slate-600">{opp.relevanceReason}</p>
+                      </div>
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 shrink-0">
+                        {opp.targetType.replace(/_/g, ' ')} · Manual Only
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopy(
-                            `opp-${idx}`,
-                            `Subject: ${opp.outreachSubject}\n\n${opp.outreachBody}`
-                          )
-                        }
-                        className="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1 cursor-pointer"
-                      >
-                        {copiedKey === `opp-${idx}` ? (
-                          <>
-                            <Check className="w-3 h-3" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3 h-3" />
-                            <span>Copy Draft</span>
-                          </>
-                        )}
-                      </button>
                     </div>
-                    <pre className="text-xs text-slate-700 whitespace-pre-wrap font-sans">
-                      {opp.outreachBody}
-                    </pre>
+
+                    {targetLinks.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-semibold text-slate-700">
+                          Websites &amp; Prospecting Links (open to submit or reach out):
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {targetLinks.map((link) => (
+                            <a
+                              key={link.url}
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-medium transition-colors"
+                            >
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                              <span>{link.label}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-800">
+                          Subject: {opp.outreachSubject}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopy(
+                              `opp-${idx}`,
+                              `Subject: ${opp.outreachSubject}\n\n${opp.outreachBody}`
+                            )
+                          }
+                          className="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedKey === `opp-${idx}` ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy Draft</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <pre className="text-xs text-slate-700 whitespace-pre-wrap font-sans">
+                        {opp.outreachBody}
+                      </pre>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { buildBacklinkTargetUrls } from './backlink-links'
 import type {
   BacklinkOpportunityOutput,
   CoreWebVitalsRecord,
@@ -368,6 +369,8 @@ export interface BacklinkOutreachPromptInput {
   niche: string
   location?: string
   siteUrl?: string
+  siteTitles?: string[]
+  siteKeywords?: string[]
 }
 
 /**
@@ -379,6 +382,8 @@ export function buildBacklinkOutreachPrompt(input: BacklinkOutreachPromptInput):
     niche: input.niche,
     location: input.location ?? null,
     siteUrl: input.siteUrl ?? null,
+    websiteTitles: (input.siteTitles ?? []).slice(0, 5),
+    websiteKeywords: (input.siteKeywords ?? []).slice(0, 10),
   }
 
   return [
@@ -431,6 +436,7 @@ export function buildDeterministicMockBacklinks(
           `Best regards,`,
           `${input.businessName}`,
         ].join('\n'),
+        targetUrls: buildBacklinkTargetUrls('local_directory', input.niche, input.location),
         manualOnly: true,
       },
       {
@@ -450,6 +456,7 @@ export function buildDeterministicMockBacklinks(
           `Best,`,
           `${input.businessName}`,
         ].join('\n'),
+        targetUrls: buildBacklinkTargetUrls('partner', input.niche, input.location),
         manualOnly: true,
       },
       {
@@ -469,6 +476,7 @@ export function buildDeterministicMockBacklinks(
           `Thanks,`,
           `${input.businessName}`,
         ].join('\n'),
+        targetUrls: buildBacklinkTargetUrls('guest_post', input.niche, input.location),
         manualOnly: true,
       },
     ],
