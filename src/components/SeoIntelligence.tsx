@@ -562,6 +562,55 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
   const cwv = activeAudit?.core_web_vitals ?? null
   const report = activeAudit?.report_json ?? null
 
+  const trafficPreview = useMemo(() => {
+    if (
+      domainMetrics?.organicTraffic.connected &&
+      domainMetrics.organicTraffic.clicks !== null
+    ) {
+      return {
+        mode: 'live_gsc' as const,
+        clicks: domainMetrics.organicTraffic.clicks,
+        impressions: domainMetrics.organicTraffic.impressions,
+        avgPosition: domainMetrics.organicTraffic.avgPosition,
+        topItems: domainMetrics.organicTraffic.topQueries.slice(0, 3).map((q) => ({
+          label: q.query,
+          value: q.clicks,
+          sublabel: `${q.impressions.toLocaleString()} impr · pos ${q.position}`,
+        })),
+      }
+    }
+
+    const keywords = (latestKeywords?.clusters ?? []).flatMap((c) => c.keywords)
+    if (keywords.length === 0) {
+      return {
+        mode: 'empty' as const,
+        clicks: null,
+        impressions: null,
+        avgPosition: null,
+        topItems: [] as Array<{ label: string; value: number; sublabel: string }>,
+      }
+    }
+
+    const withEstTraffic = keywords.map((kw) => {
+      const ctr = kw.difficulty === 'low' ? 0.14 : kw.difficulty === 'medium' ? 0.08 : 0.04
+      const estClicks = Math.round(kw.estimatedMonthlyVolume * ctr)
+      return {
+        label: kw.term,
+        value: estClicks,
+        sublabel: `${kw.estimatedMonthlyVolume}/mo vol (est.) · ${kw.difficulty}`,
+      }
+    })
+    const totalClicks = withEstTraffic.reduce((sum, item) => sum + item.value, 0)
+    const totalVolume = keywords.reduce((sum, k) => sum + k.estimatedMonthlyVolume, 0)
+    return {
+      mode: 'estimated' as const,
+      clicks: totalClicks,
+      impressions: totalVolume,
+      avgPosition: null,
+      topItems: withEstTraffic.sort((a, b) => b.value - a.value).slice(0, 3),
+    }
+  }, [domainMetrics, latestKeywords])
+
   const categoryCounts = useMemo(() => {
     const counts = { technical: 0, onPage: 0, schema: 0, aiGeo: 0 }
     for (const f of auditFindings) {
@@ -799,113 +848,203 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         </div>
       </div>
 
-      {/* Truthful Domain Overview (Traffic & Links) */}
-      {isLiveOrg && domainMetrics && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="clean-card p-4 bg-white space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-              <span>Organic Traffic (28d)</span>
-              <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] text-slate-700">
-                {domainMetrics.organicTraffic.source === 'google_search_console'
-                  ? 'GSC Live'
-                  : domainMetrics.organicTraffic.source === 'mock'
-                    ? 'Mock Demo'
-                    : 'Not Connected'}
-              </span>
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900">
-              {domainMetrics.organicTraffic.clicks !== null
-                ? `${domainMetrics.organicTraffic.clicks.toLocaleString()} clicks`
-                : '—'}
-            </div>
-            <p className="text-[11px] text-slate-500">
-              {domainMetrics.organicTraffic.impressions !== null
-                ? `${domainMetrics.organicTraffic.impressions.toLocaleString()} impressions · Avg pos ${domainMetrics.organicTraffic.avgPosition ?? '—'}`
-                : domainMetrics.organicTraffic.note}
-            </p>
-          </div>
-
-          <div className="clean-card p-4 bg-white space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-              <span>Referring Domains</span>
-              <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] text-slate-700">
-                {domainMetrics.backlinks.source === 'openpagerank'
-                  ? 'OpenPageRank'
-                  : domainMetrics.backlinks.connected
-                    ? 'Live'
-                    : 'Not Connected'}
-              </span>
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900">
-              {domainMetrics.backlinks.referringDomains !== null
-                ? domainMetrics.backlinks.referringDomains.toLocaleString()
-                : domainMetrics.backlinks.totalBacklinks !== null
-                  ? domainMetrics.backlinks.totalBacklinks.toLocaleString()
+      {/* Live SEO & Traffic Preview Strip (always active, no Not-Connected clutter) */}
+      {isLiveOrg && (activeAudit || domainMetrics) && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* 1. Traffic Preview */}
+            <div className="clean-card p-4 bg-white space-y-2">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+                <span>Traffic Preview (28d)</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded font-mono text-[10px] border ${
+                    trafficPreview.mode === 'live_gsc'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-blue-50 border-blue-200 text-blue-700'
+                  }`}
+                >
+                  {trafficPreview.mode === 'live_gsc'
+                    ? 'GSC Live'
+                    : trafficPreview.mode === 'estimated'
+                      ? 'Estimated Preview'
+                      : 'No Keywords Yet'}
+                </span>
+              </div>
+              <div className="text-xl font-bold font-mono text-slate-900">
+                {trafficPreview.clicks !== null
+                  ? `~${trafficPreview.clicks.toLocaleString()} clicks`
                   : '—'}
+              </div>
+              {trafficPreview.topItems.length > 0 ? (
+                <div className="space-y-1 pt-0.5">
+                  {trafficPreview.topItems.map((item) => {
+                    const maxVal = Math.max(1, trafficPreview.topItems[0]?.value ?? 1)
+                    const widthPct = Math.max(12, Math.round((item.value / maxVal) * 100))
+                    return (
+                      <div key={item.label} className="space-y-0.5">
+                        <div className="flex justify-between text-[10px] text-slate-600">
+                          <span className="truncate pr-2">{item.label}</span>
+                          <span className="font-mono font-semibold shrink-0">{item.value}/mo</span>
+                        </div>
+                        <div className="h-1 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full bg-slate-900 rounded-full"
+                            style={{ width: `${widthPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('keywords')}
+                  className="text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer"
+                >
+                  Run Target Keywords to preview traffic potential →
+                </button>
+              )}
             </div>
-            <p className="text-[11px] text-slate-500">{domainMetrics.backlinks.note}</p>
+
+            {/* 2. Crawled Site Links */}
+            <div className="clean-card p-4 bg-white space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+                <span>Crawled Site Links</span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] text-emerald-700">
+                  Real Crawl
+                </span>
+              </div>
+              <div className="text-xl font-bold font-mono text-slate-900">
+                {crawledStats.discoveredLinks.toLocaleString()}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                {siteExplorer
+                  ? `${siteExplorer.summary.uniqueExternalDomains} outbound domain(s) · ${crawledStats.pagesCrawled} page(s)`
+                  : `Unique internal URLs across ${crawledStats.pagesCrawled} crawled page(s)`}
+              </p>
+            </div>
+
+            {/* 3. Global Rank (Tranco) */}
+            <div className="clean-card p-4 bg-white space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+                <span>Global Rank (Tranco)</span>
+                <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] text-slate-700">
+                  {domainMetrics?.globalPopularity.source === 'tranco'
+                    ? 'Tranco Live'
+                    : domainMetrics?.globalPopularity.source === 'mock'
+                      ? 'Mock Demo'
+                      : 'Live Check'}
+                </span>
+              </div>
+              <div className="text-xl font-bold font-mono text-slate-900 flex items-baseline gap-2">
+                <span>
+                  {domainMetrics?.globalPopularity.trancoRank !== null &&
+                  domainMetrics?.globalPopularity.trancoRank !== undefined
+                    ? `#${domainMetrics.globalPopularity.trancoRank.toLocaleString()}`
+                    : domainMetrics?.globalPopularity.inTop1M === false
+                      ? 'Outside Top 1M'
+                      : '—'}
+                </span>
+                {domainMetrics?.globalPopularity.rankDelta30d !== null &&
+                  domainMetrics?.globalPopularity.rankDelta30d !== undefined &&
+                  domainMetrics.globalPopularity.rankDelta30d !== 0 && (
+                    <span
+                      className={`text-[11px] font-mono ${
+                        domainMetrics.globalPopularity.rankDelta30d > 0
+                          ? 'text-emerald-700'
+                          : 'text-rose-700'
+                      }`}
+                    >
+                      {domainMetrics.globalPopularity.rankDelta30d > 0
+                        ? `▲${domainMetrics.globalPopularity.rankDelta30d.toLocaleString()}`
+                        : `▼${Math.abs(domainMetrics.globalPopularity.rankDelta30d).toLocaleString()}`}
+                    </span>
+                  )}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                {domainMetrics?.cruxFieldTraffic.hasFieldData &&
+                domainMetrics.cruxFieldTraffic.formFactors.phone !== null
+                  ? `CrUX Real Users: ${Math.round(domainMetrics.cruxFieldTraffic.formFactors.phone * 100)}% mobile · ${Math.round((domainMetrics.cruxFieldTraffic.formFactors.desktop ?? 0) * 100)}% desktop`
+                  : 'Free worldwide domain popularity (no key needed)'}
+              </p>
+            </div>
+
+            {/* 4. SEO & Speed Health */}
+            <div className="clean-card p-4 bg-white space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+                <span>SEO &amp; Speed Health</span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] text-emerald-700">
+                  Live Audit
+                </span>
+              </div>
+              <div className="text-xl font-bold font-mono text-slate-900">
+                {activeAudit?.score ?? '—'}/100
+              </div>
+              <p className="text-[11px] text-slate-500">
+                {cwv?.performanceScore !== null && cwv?.performanceScore !== undefined
+                  ? `PageSpeed ${cwv.performanceScore}/100 · LCP ${cwv.lcpMs !== null ? `${(cwv.lcpMs / 1000).toFixed(2)}s` : '—'}`
+                  : `${auditPages.length} crawled page(s) · ${auditFindings.length} finding(s)`}
+              </p>
+            </div>
           </div>
 
-          <div className="clean-card p-4 bg-white space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-              <span>Crawled Site Links</span>
-              <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] text-emerald-700">
-                Real Crawl
-              </span>
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900">
-              {crawledStats.discoveredLinks.toLocaleString()}
-            </div>
-            <p className="text-[11px] text-slate-500">
-              {siteExplorer
-                ? `${siteExplorer.summary.uniqueExternalDomains} outbound domain(s) · ${crawledStats.pagesCrawled} page(s)`
-                : `Unique internal URLs across ${crawledStats.pagesCrawled} crawled page(s)`}
-            </p>
-          </div>
-
-          <div className="clean-card p-4 bg-white space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-              <span>Global Rank (Tranco)</span>
-              <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] text-slate-700">
-                {domainMetrics.globalPopularity.source === 'tranco'
-                  ? 'Tranco Live'
-                  : domainMetrics.globalPopularity.source === 'mock'
-                    ? 'Mock Demo'
-                    : 'Unavailable'}
-              </span>
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900 flex items-baseline gap-2">
-              <span>
-                {domainMetrics.globalPopularity.trancoRank !== null
-                  ? `#${domainMetrics.globalPopularity.trancoRank.toLocaleString()}`
-                  : domainMetrics.globalPopularity.inTop1M === false
-                    ? 'Outside Top 1M'
-                    : '—'}
-              </span>
-              {domainMetrics.globalPopularity.rankDelta30d !== null &&
-                domainMetrics.globalPopularity.rankDelta30d !== 0 && (
+          {/* Separate Optional Connected Integrations Bar */}
+          {domainMetrics && (
+            <div className="clean-card p-4 bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Connected External Integrations (Optional)
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  Kept separate so live crawl metrics stay clear
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900">Google Search Console (28d)</div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {domainMetrics.organicTraffic.connected
+                        ? `${domainMetrics.organicTraffic.clicks?.toLocaleString()} real clicks · ${domainMetrics.organicTraffic.impressions?.toLocaleString()} impressions`
+                        : 'Set GOOGLE_GSC_CLIENT_ID / SECRET / REFRESH_TOKEN for real clicks'}
+                    </div>
+                  </div>
                   <span
-                    className={`text-[11px] font-mono ${
-                      domainMetrics.globalPopularity.rankDelta30d > 0
-                        ? 'text-emerald-700'
-                        : 'text-rose-700'
+                    className={`px-2 py-0.5 rounded font-mono text-[10px] shrink-0 border ${
+                      domainMetrics.organicTraffic.connected
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-slate-100 border-slate-200 text-slate-600'
                     }`}
                   >
-                    {domainMetrics.globalPopularity.rankDelta30d > 0
-                      ? `▲${domainMetrics.globalPopularity.rankDelta30d.toLocaleString()}`
-                      : `▼${Math.abs(domainMetrics.globalPopularity.rankDelta30d).toLocaleString()}`}
+                    {domainMetrics.organicTraffic.connected ? 'Connected' : 'Not Connected'}
                   </span>
-                )}
+                </div>
+
+                <div className="p-3 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900">
+                      Open PageRank (Referring Domains)
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {domainMetrics.backlinks.connected
+                        ? `${domainMetrics.backlinks.referringDomains?.toLocaleString()} referring domains · Authority ${domainMetrics.domainAuthority.pageRankDecimal}/10`
+                        : 'Set free OPENPAGERANK_API_KEY (openpagerank.keywordseverywhere.com)'}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded font-mono text-[10px] shrink-0 border ${
+                      domainMetrics.backlinks.connected
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-slate-100 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {domainMetrics.backlinks.connected ? 'Connected' : 'Not Connected'}
+                  </span>
+                </div>
+              </div>
             </div>
-            <p className="text-[11px] text-slate-500">
-              {domainMetrics.cruxFieldTraffic.hasFieldData &&
-              domainMetrics.cruxFieldTraffic.formFactors.phone !== null
-                ? `CrUX Real Users: ${Math.round(domainMetrics.cruxFieldTraffic.formFactors.phone * 100)}% mobile · ${Math.round((domainMetrics.cruxFieldTraffic.formFactors.desktop ?? 0) * 100)}% desktop`
-                : domainMetrics.domainAuthority.pageRankDecimal !== null
-                  ? `OpenPageRank ${domainMetrics.domainAuthority.pageRankDecimal}/10`
-                  : 'Free worldwide domain popularity (no key needed)'}
-            </p>
-          </div>
+          )}
         </div>
       )}
 
