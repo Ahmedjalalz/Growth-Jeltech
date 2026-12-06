@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   countImagesWithoutAlt,
+  countSitemapUrls,
   extractCanonicalUrl,
   extractH1Texts,
   extractMetaContent,
@@ -163,5 +164,22 @@ describe('runDeterministicChecks', () => {
     expect(keys.has('mobile_viewport')).toBe(true)
     expect(result.summary.byCategory.aiGeo).toBeGreaterThanOrEqual(2)
     expect(result.score).toBeLessThan(60)
+  })
+
+  it('counts real <loc> entries from sitemap.xml via countSitemapUrls', async () => {
+    const count = await countSitemapUrls('https://example.com', [], {
+      lookupFn: async () => [{ address: '93.184.216.34', family: 4 }],
+      fetchFn: async () =>
+        new Response(
+          `<?xml version="1.0" encoding="UTF-8"?>
+          <urlset>
+            <url><loc>https://example.com/</loc></url>
+            <url><loc>https://example.com/services</loc></url>
+            <url><loc>https://example.com/contact</loc></url>
+          </urlset>`,
+          { status: 200 }
+        ),
+    })
+    expect(count).toBe(3)
   })
 })

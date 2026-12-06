@@ -44,6 +44,7 @@ describe('PageSpeed Insights adapter', () => {
         requestedUrl = input
         return new Response(
           JSON.stringify({
+            originLoadingExperience: { overall_category: 'FAST' },
             lighthouseResult: {
               finalUrl: 'https://example.com/',
               categories: {
@@ -75,6 +76,7 @@ describe('PageSpeed Insights adapter', () => {
     expect(result.inpMs).toBe(142)
     expect(result.fcpMs).toBe(1120)
     expect(result.ttfbMs).toBe(186)
+    expect(result.fieldTrafficCategory).toBe('FAST')
   })
 
   it('blocks private/localhost URLs and surfaces API errors in RealPageSpeedProvider', async () => {

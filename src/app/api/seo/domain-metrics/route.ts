@@ -3,6 +3,8 @@ import { getSeoMetricsProvider } from '../../../../integrations/seo-metrics'
 import { validatePublicUrl } from '../../../../lib/net/safe-fetch'
 import { listUserOrgs } from '../../../../lib/orgs'
 import { createServerSupabaseClient } from '../../../../lib/supabase/server'
+import { countSitemapUrls } from '../../../../modules/seo/checks'
+import { parseRobotsTxt } from '../../../../modules/seo/robots'
 
 export async function GET(request: Request) {
   try {
@@ -33,7 +35,7 @@ export async function GET(request: Request) {
     // Resolve latest audit for crawled link stats & fallback siteUrl
     const { data: latestAudit } = await supabase
       .from('seo_audits')
-      .select('id, seed_url, pages_crawled')
+      .select('id, seed_url, normalized_origin, robots_txt_raw, pages_crawled')
       .eq('org_id', org.id)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -44,7 +46,7 @@ export async function GET(request: Request) {
       return NextResponse.json({
         ok: true,
         metrics: null,
-        crawledStats: { pagesCrawled: 0, discoveredLinks: 0 },
+        crawledStats: { pagesCrawled: 0, discoveredLinks: 0, sitemapUrlCount: 0 },
       })
     }
 
@@ -72,7 +74,15 @@ export async function GET(request: Request) {
     }
 
     const provider = getSeoMetricsProvider()
-    const metrics = await provider.getDomainMetrics(validated.toString())
+    const declaredSitemaps =
+      typeof latestAudit?.robots_txt_raw === 'string'
+        ? parseRobotsTxt(latestAudit.robots_txt_raw).sitemaps
+        : []
+
+    const [metrics, sitemapUrlCount] = await Promise.all([
+      provider.getDomainMetrics(validated.toString()),
+      countSitemapUrls(validated.origin, declaredSitemaps),
+    ])
 
     return NextResponse.json({
       ok: true,
@@ -80,6 +90,7 @@ export async function GET(request: Request) {
       crawledStats: {
         pagesCrawled: (latestAudit?.pages_crawled as number | undefined) ?? 0,
         discoveredLinks,
+        sitemapUrlCount,
       },
     })
   } catch (err) {

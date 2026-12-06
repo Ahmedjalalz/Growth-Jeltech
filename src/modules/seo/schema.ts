@@ -17,6 +17,7 @@ export const coreWebVitalsSchema = z.object({
   inpMs: z.number().nullable(),
   fcpMs: z.number().nullable(),
   ttfbMs: z.number().nullable(),
+  fieldTrafficCategory: z.enum(['FAST', 'AVERAGE', 'SLOW', 'NONE']).optional(),
   fetchedAt: z.string(),
 })
 export type CoreWebVitalsRecord = z.infer<typeof coreWebVitalsSchema>

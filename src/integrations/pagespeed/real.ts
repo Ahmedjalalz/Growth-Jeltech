@@ -10,6 +10,12 @@ interface LighthouseAuditItem {
 }
 
 interface PageSpeedApiResponse {
+  loadingExperience?: {
+    overall_category?: string
+  }
+  originLoadingExperience?: {
+    overall_category?: string
+  }
   lighthouseResult?: {
     finalUrl?: string
     categories?: {
@@ -87,6 +93,13 @@ export class RealPageSpeedProvider implements PageSpeedProvider {
 
     const lh = json?.lighthouseResult
     const audits = lh?.audits ?? {}
+    const rawCat =
+      json?.originLoadingExperience?.overall_category ??
+      json?.loadingExperience?.overall_category
+    const fieldTrafficCategory: CoreWebVitalsResult['fieldTrafficCategory'] =
+      rawCat === 'FAST' || rawCat === 'AVERAGE' || rawCat === 'SLOW' || rawCat === 'NONE'
+        ? rawCat
+        : 'NONE'
 
     return {
       url: lh?.finalUrl ?? parsed.toString(),
@@ -103,6 +116,7 @@ export class RealPageSpeedProvider implements PageSpeedProvider {
       ),
       fcpMs: toRoundedNumber(audits['first-contentful-paint']?.numericValue, 0),
       ttfbMs: toRoundedNumber(audits['server-response-time']?.numericValue, 0),
+      fieldTrafficCategory,
       fetchedAt: new Date().toISOString(),
     }
   }

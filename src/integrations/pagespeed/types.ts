@@ -11,6 +11,7 @@ export interface CoreWebVitalsResult {
   inpMs: number | null
   fcpMs: number | null
   ttfbMs: number | null
+  fieldTrafficCategory?: 'FAST' | 'AVERAGE' | 'SLOW' | 'NONE'
   fetchedAt: string
 }
 

@@ -23,6 +23,7 @@ export class MockPageSpeedProvider implements PageSpeedProvider {
       inpMs: isDesktop ? 95 : 165,
       fcpMs: isDesktop ? 820 : 1520,
       ttfbMs: isDesktop ? 210 : 280,
+      fieldTrafficCategory: 'AVERAGE',
       fetchedAt: new Date().toISOString(),
     }
   }

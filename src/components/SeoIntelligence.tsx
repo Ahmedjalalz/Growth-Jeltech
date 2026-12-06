@@ -120,12 +120,13 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
   const [isGeneratingBacklinks, setIsGeneratingBacklinks] = useState(false)
   const [backlinkError, setBacklinkError] = useState<string | null>(null)
 
-  // Truthful Domain Metrics (GSC + OpenPageRank + Crawled Links)
+  // Truthful Domain Metrics (GSC + OpenPageRank + Crawled Links + Sitemap)
   const [domainMetrics, setDomainMetrics] = useState<DomainMetricsResult | null>(null)
   const [crawledStats, setCrawledStats] = useState<{
     pagesCrawled: number
     discoveredLinks: number
-  }>({ pagesCrawled: 0, discoveredLinks: 0 })
+    sitemapUrlCount: number
+  }>({ pagesCrawled: 0, discoveredLinks: 0, sitemapUrlCount: 0 })
 
   const handleCopy = (key: string, text: string) => {
     void navigator.clipboard.writeText(text)
@@ -203,7 +204,11 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         if (metricsRes.ok) {
           const data = (await metricsRes.json()) as {
             metrics?: DomainMetricsResult | null
-            crawledStats?: { pagesCrawled: number; discoveredLinks: number }
+            crawledStats?: {
+              pagesCrawled: number
+              discoveredLinks: number
+              sitemapUrlCount: number
+            }
           }
           setDomainMetrics(data.metrics ?? null)
           if (data.crawledStats) setCrawledStats(data.crawledStats)
@@ -307,7 +312,11 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
       if (mRes.ok) {
         const mJson = (await mRes.json()) as {
           metrics?: DomainMetricsResult | null
-          crawledStats?: { pagesCrawled: number; discoveredLinks: number }
+          crawledStats?: {
+            pagesCrawled: number
+            discoveredLinks: number
+            sitemapUrlCount: number
+          }
         }
         setDomainMetrics(mJson.metrics ?? null)
         if (mJson.crawledStats) setCrawledStats(mJson.crawledStats)
@@ -562,55 +571,6 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
   const cwv = activeAudit?.core_web_vitals ?? null
   const report = activeAudit?.report_json ?? null
 
-  const trafficPreview = useMemo(() => {
-    if (
-      domainMetrics?.organicTraffic.connected &&
-      domainMetrics.organicTraffic.clicks !== null
-    ) {
-      return {
-        mode: 'live_gsc' as const,
-        clicks: domainMetrics.organicTraffic.clicks,
-        impressions: domainMetrics.organicTraffic.impressions,
-        avgPosition: domainMetrics.organicTraffic.avgPosition,
-        topItems: domainMetrics.organicTraffic.topQueries.slice(0, 3).map((q) => ({
-          label: q.query,
-          value: q.clicks,
-          sublabel: `${q.impressions.toLocaleString()} impr · pos ${q.position}`,
-        })),
-      }
-    }
-
-    const keywords = (latestKeywords?.clusters ?? []).flatMap((c) => c.keywords)
-    if (keywords.length === 0) {
-      return {
-        mode: 'empty' as const,
-        clicks: null,
-        impressions: null,
-        avgPosition: null,
-        topItems: [] as Array<{ label: string; value: number; sublabel: string }>,
-      }
-    }
-
-    const withEstTraffic = keywords.map((kw) => {
-      const ctr = kw.difficulty === 'low' ? 0.14 : kw.difficulty === 'medium' ? 0.08 : 0.04
-      const estClicks = Math.round(kw.estimatedMonthlyVolume * ctr)
-      return {
-        label: kw.term,
-        value: estClicks,
-        sublabel: `${kw.estimatedMonthlyVolume}/mo vol (est.) · ${kw.difficulty}`,
-      }
-    })
-    const totalClicks = withEstTraffic.reduce((sum, item) => sum + item.value, 0)
-    const totalVolume = keywords.reduce((sum, k) => sum + k.estimatedMonthlyVolume, 0)
-    return {
-      mode: 'estimated' as const,
-      clicks: totalClicks,
-      impressions: totalVolume,
-      avgPosition: null,
-      topItems: withEstTraffic.sort((a, b) => b.value - a.value).slice(0, 3),
-    }
-  }, [domainMetrics, latestKeywords])
-
   const categoryCounts = useMemo(() => {
     const counts = { technical: 0, onPage: 0, schema: 0, aiGeo: 0 }
     for (const f of auditFindings) {
@@ -852,59 +812,31 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
       {isLiveOrg && (activeAudit || domainMetrics) && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* 1. Traffic Preview */}
-            <div className="clean-card p-4 bg-white space-y-2">
+            {/* 1. Real Organic Traffic (if GSC) or Real Site Footprint & Chrome Field Status */}
+            <div className="clean-card p-4 bg-white space-y-1">
               <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-                <span>Traffic Preview (28d)</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded font-mono text-[10px] border ${
-                    trafficPreview.mode === 'live_gsc'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                      : 'bg-blue-50 border-blue-200 text-blue-700'
-                  }`}
-                >
-                  {trafficPreview.mode === 'live_gsc'
-                    ? 'GSC Live'
-                    : trafficPreview.mode === 'estimated'
-                      ? 'Estimated Preview'
-                      : 'No Keywords Yet'}
+                <span>
+                  {domainMetrics?.organicTraffic.connected
+                    ? 'Organic Traffic (28d)'
+                    : 'Sitemap & Field Traffic'}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] text-emerald-700">
+                  {domainMetrics?.organicTraffic.connected ? 'GSC Live' : 'Real Live'}
                 </span>
               </div>
               <div className="text-xl font-bold font-mono text-slate-900">
-                {trafficPreview.clicks !== null
-                  ? `~${trafficPreview.clicks.toLocaleString()} clicks`
-                  : '—'}
+                {domainMetrics?.organicTraffic.connected &&
+                domainMetrics.organicTraffic.clicks !== null
+                  ? `${domainMetrics.organicTraffic.clicks.toLocaleString()} clicks`
+                  : `${crawledStats.sitemapUrlCount.toLocaleString()} sitemap URLs`}
               </div>
-              {trafficPreview.topItems.length > 0 ? (
-                <div className="space-y-1 pt-0.5">
-                  {trafficPreview.topItems.map((item) => {
-                    const maxVal = Math.max(1, trafficPreview.topItems[0]?.value ?? 1)
-                    const widthPct = Math.max(12, Math.round((item.value / maxVal) * 100))
-                    return (
-                      <div key={item.label} className="space-y-0.5">
-                        <div className="flex justify-between text-[10px] text-slate-600">
-                          <span className="truncate pr-2">{item.label}</span>
-                          <span className="font-mono font-semibold shrink-0">{item.value}/mo</span>
-                        </div>
-                        <div className="h-1 rounded-full bg-slate-100 overflow-hidden">
-                          <div
-                            className="h-full bg-slate-900 rounded-full"
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('keywords')}
-                  className="text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer"
-                >
-                  Run Target Keywords to preview traffic potential →
-                </button>
-              )}
+              <p className="text-[11px] text-slate-500">
+                {domainMetrics?.organicTraffic.connected
+                  ? `${domainMetrics.organicTraffic.impressions?.toLocaleString() ?? '0'} impressions · Avg pos ${domainMetrics.organicTraffic.avgPosition ?? '—'}`
+                  : cwv?.fieldTrafficCategory && cwv.fieldTrafficCategory !== 'NONE'
+                    ? `Chrome Field Traffic: ${cwv.fieldTrafficCategory} (CrUX 28d)`
+                    : `${crawledStats.pagesCrawled} page(s) crawled · Low Chrome CrUX volume`}
+              </p>
             </div>
 
             {/* 2. Crawled Site Links */}

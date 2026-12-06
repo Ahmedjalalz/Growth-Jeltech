@@ -199,6 +199,35 @@ export async function checkSitemapExists(
 }
 
 /**
+ * Fetches `/sitemap.xml` (or declared sitemap URL) and counts real `<loc>` entries.
+ */
+export async function countSitemapUrls(
+  normalizedOrigin: string,
+  sitemapUrls: string[] = [],
+  fetchOptions: SafeFetchOptions = {}
+): Promise<number> {
+  const candidates = sitemapUrls.length > 0 ? sitemapUrls.slice(0, 2) : [`${normalizedOrigin}/sitemap.xml`]
+  for (const candidate of candidates) {
+    try {
+      const res = await safeFetch(candidate, {
+        maxBytes: 524_288,
+        timeoutMs: 4_000,
+        maxRedirects: 2,
+        ...fetchOptions,
+      })
+      if (res.status < 200 || res.status >= 300) continue
+      const matches = res.body.match(/<loc>\s*([^<]+?)\s*<\/loc>/gi)
+      if (matches && matches.length > 0) {
+        return matches.length
+      }
+    } catch {
+      continue
+    }
+  }
+  return 0
+}
+
+/**
  * Runs deterministic SEO checks across an audit's configuration and crawled pages.
  */
 export function runDeterministicChecks(input: {
