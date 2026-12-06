@@ -110,7 +110,7 @@ export async function createOrgWithDefaults(
     .single()
 
   if (orgErr || !org) {
-    throw orgErr ?? new Error('Failed to create organization')
+    throw new Error(orgErr?.message ?? 'Failed to create organization')
   }
 
   const { error: memberErr } = await supabase.from('org_members').insert({
@@ -119,7 +119,7 @@ export async function createOrgWithDefaults(
     role: 'owner',
   })
 
-  if (memberErr) throw memberErr
+  if (memberErr) throw new Error(memberErr.message)
 
   const moduleInserts = MODULE_KEYS.map((module_key) => ({
     org_id: org.id,
@@ -128,7 +128,7 @@ export async function createOrgWithDefaults(
   }))
 
   const { error: modErr } = await supabase.from('org_modules').insert(moduleInserts)
-  if (modErr) throw modErr
+  if (modErr) throw new Error(modErr.message)
 
   return {
     id: org.id as string,

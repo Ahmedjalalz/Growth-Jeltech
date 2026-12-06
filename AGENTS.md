@@ -73,7 +73,7 @@ Explain non-obvious decisions in 1–3 sentences. Prefer simple, boring solution
 - Renamed GrowthPilot AI → Amphibya; name centralised in `src/config/brand.ts`.
 
 ## 8. Current status
-Phase: 2 complete (`P2-1`–`P2-6` done). Ready for Phase 3 (`P3-1`: Safe SEO crawler with SSRF protection + chunked jobs).
+Phase: 3 complete (`P3-1`–`P3-7` done). Ready for Phase 4 (`P4-1`: Unified Leads Inbox tables + RLS).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
