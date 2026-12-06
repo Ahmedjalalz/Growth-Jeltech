@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { listUserOrgs } from '../../../../../lib/orgs'
 import { createServerSupabaseClient } from '../../../../../lib/supabase/server'
+import { analyzeCrawledSite } from '../../../../../modules/seo/analyzer'
 import { getSeoAuditWithPages } from '../../../../../modules/seo/service'
 
 const uuidSchema = z.string().uuid()
@@ -43,7 +44,8 @@ export async function GET(
       return NextResponse.json({ ok: false, error: 'SEO audit not found' }, { status: 404 })
     }
 
-    return NextResponse.json({ ok: true, ...result })
+    const siteExplorer = analyzeCrawledSite(result.audit, result.pages)
+    return NextResponse.json({ ok: true, ...result, siteExplorer })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to load SEO audit'
     return NextResponse.json({ ok: false, error: message }, { status: 500 })

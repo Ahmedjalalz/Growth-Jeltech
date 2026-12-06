@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { listUserOrgs } from '../../../../../../lib/orgs'
 import { createServerSupabaseClient } from '../../../../../../lib/supabase/server'
+import { analyzeCrawledSite } from '../../../../../../modules/seo/analyzer'
 import { processCrawlChunk } from '../../../../../../modules/seo/crawler'
 import { seoAuditSchema } from '../../../../../../modules/seo/schema'
 import {
@@ -87,12 +88,16 @@ export async function POST(
     }
 
     const full = await getSeoAuditWithPages(supabase, org.id, audit.id)
+    const activeAudit = full?.audit ?? audit
+    const activePages = full?.pages ?? []
+    const siteExplorer = analyzeCrawledSite(activeAudit, activePages)
     return NextResponse.json({
       ok: true,
       done,
-      audit: full?.audit ?? audit,
-      pages: full?.pages ?? [],
+      audit: activeAudit,
+      pages: activePages,
       findings: full?.findings ?? [],
+      siteExplorer,
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to advance SEO crawl'

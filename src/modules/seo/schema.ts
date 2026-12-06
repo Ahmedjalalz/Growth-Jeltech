@@ -164,12 +164,26 @@ export const KEYWORD_INTENTS = [
 ] as const
 export type KeywordIntent = (typeof KEYWORD_INTENTS)[number]
 
-export const keywordResearchInputSchema = z.object({
-  seedTopic: z.string().trim().min(2, 'Seed topic is required').max(200),
-  location: z.string().trim().min(1).max(120).optional(),
-  auditId: z.string().uuid().optional(),
-  force: z.boolean().optional(),
-})
+export const keywordResearchInputSchema = z
+  .object({
+    seedTopic: z.string().trim().max(200).optional(),
+    websiteUrl: z.string().trim().max(2048).optional(),
+    location: z.string().trim().min(1).max(120).optional(),
+    auditId: z.string().uuid().optional(),
+    force: z.boolean().optional(),
+  })
+  .superRefine((val, ctx) => {
+    const hasTopic = Boolean(val.seedTopic && val.seedTopic.trim().length >= 2)
+    const hasUrl = Boolean(val.websiteUrl && val.websiteUrl.trim().length >= 3)
+    const hasAudit = Boolean(val.auditId)
+    if (!hasTopic && !hasUrl && !hasAudit) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide a seed topic or a website URL to research keywords.',
+        path: ['seedTopic'],
+      })
+    }
+  })
 export type KeywordResearchInput = z.infer<typeof keywordResearchInputSchema>
 
 export const keywordItemSchema = z.object({

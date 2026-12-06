@@ -53,18 +53,31 @@ describe('SEO domain metrics adapter (truthful traffic & rank)', () => {
             { status: 200 }
           )
         }
-        if (input.includes('openpagerank.com')) {
+        if (input.includes('openpagerank.keywordseverywhere.com')) {
           return new Response(
             JSON.stringify({
-              response: [{ domain: 'jdmileslogistics.com', page_rank_decimal: 3.8, rank: '1420000' }],
+              results: [
+                {
+                  domain: 'jdmileslogistics.com',
+                  open_page_rank: 3.8,
+                  rank: 1420000,
+                  referring_domains: 84,
+                },
+              ],
             }),
             { status: 200 }
           )
         }
         if (input.includes('tranco-list.eu')) {
-          return new Response(JSON.stringify({ ranks: [{ date: '2026-12-06', rank: 123456 }] }), {
-            status: 200,
-          })
+          return new Response(
+            JSON.stringify({
+              ranks: [
+                { date: '2026-12-06', rank: 120000 },
+                { date: '2026-11-06', rank: 123456 },
+              ],
+            }),
+            { status: 200 }
+          )
         }
         if (input.includes('chromeuxreport.googleapis.com')) {
           return new Response(
@@ -94,8 +107,12 @@ describe('SEO domain metrics adapter (truthful traffic & rank)', () => {
     expect(res.domainAuthority.connected).toBe(true)
     expect(res.domainAuthority.source).toBe('openpagerank')
     expect(res.domainAuthority.pageRankDecimal).toBe(3.8)
+    expect(res.backlinks.connected).toBe(true)
+    expect(res.backlinks.source).toBe('openpagerank')
+    expect(res.backlinks.referringDomains).toBe(84)
     expect(res.globalPopularity.source).toBe('tranco')
-    expect(res.globalPopularity.trancoRank).toBe(123456)
+    expect(res.globalPopularity.trancoRank).toBe(120000)
+    expect(res.globalPopularity.rankDelta30d).toBe(3456)
     expect(res.cruxFieldTraffic.source).toBe('crux_api')
     expect(res.cruxFieldTraffic.hasFieldData).toBe(true)
     expect(res.cruxFieldTraffic.formFactors.phone).toBe(0.65)

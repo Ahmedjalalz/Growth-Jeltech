@@ -39,6 +39,7 @@ export class MockSeoMetricsProvider implements SeoMetricsProvider {
       globalPopularity: {
         source: 'mock',
         trancoRank: 245800,
+        rankDelta30d: 12400,
         inTop1M: true,
       },
       cruxFieldTraffic: {

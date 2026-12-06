@@ -22,7 +22,7 @@ export interface DomainMetricsResult {
   }
   backlinks: {
     connected: boolean
-    source: 'unconnected' | 'mock'
+    source: 'openpagerank' | 'unconnected' | 'mock'
     totalBacklinks: number | null
     referringDomains: number | null
     note: string
@@ -36,6 +36,7 @@ export interface DomainMetricsResult {
   globalPopularity: {
     source: 'tranco' | 'mock' | 'unavailable'
     trancoRank: number | null
+    rankDelta30d: number | null
     inTop1M: boolean
   }
   cruxFieldTraffic: {

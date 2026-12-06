@@ -15,12 +15,12 @@ interface GscResponse {
   error?: { message?: string }
 }
 
-interface OpenPageRankResponse {
-  response?: Array<{
+interface OpenPageRankBulkResponse {
+  results?: Array<{
     domain?: string
-    page_rank_decimal?: number
-    rank?: string | null
-    status_code?: number
+    open_page_rank?: number
+    rank?: number | string | null
+    referring_domains?: number
   }>
 }
 
@@ -111,32 +111,59 @@ export class RealSeoMetricsProvider implements SeoMetricsProvider {
     connected: boolean
     pageRankDecimal: number | null
     globalRank: string | null
+    referringDomains: number | null
   }> {
     if (!this.openPageRankApiKey) {
-      return { connected: false, pageRankDecimal: null, globalRank: null }
+      return {
+        connected: false,
+        pageRankDecimal: null,
+        globalRank: null,
+        referringDomains: null,
+      }
     }
     try {
-      const url = `https://openpagerank.com/api/v1.0/getPageRank?domains[]=${encodeURIComponent(domain)}`
-      const res = await this.fetchFn(url, {
-        method: 'GET',
-        headers: { 'API-OPR': this.openPageRankApiKey },
+      const res = await this.fetchFn('https://openpagerank.keywordseverywhere.com/v1/domains/bulk', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.openPageRankApiKey}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ domains: [domain], include_history: false }),
         signal: AbortSignal.timeout(8_000),
       })
       if (!res.ok) {
-        return { connected: false, pageRankDecimal: null, globalRank: null }
+        return {
+          connected: false,
+          pageRankDecimal: null,
+          globalRank: null,
+          referringDomains: null,
+        }
       }
-      const json = (await res.json().catch(() => null)) as OpenPageRankResponse | null
-      const item = json?.response?.[0]
-      if (!item || typeof item.page_rank_decimal !== 'number') {
-        return { connected: false, pageRankDecimal: null, globalRank: null }
+      const json = (await res.json().catch(() => null)) as OpenPageRankBulkResponse | null
+      const item = json?.results?.[0]
+      if (!item || typeof item.open_page_rank !== 'number') {
+        return {
+          connected: false,
+          pageRankDecimal: null,
+          globalRank: null,
+          referringDomains: null,
+        }
       }
       return {
         connected: true,
-        pageRankDecimal: item.page_rank_decimal,
-        globalRank: item.rank ?? null,
+        pageRankDecimal: item.open_page_rank,
+        globalRank:
+          item.rank !== undefined && item.rank !== null ? String(item.rank) : null,
+        referringDomains:
+          typeof item.referring_domains === 'number' ? item.referring_domains : null,
       }
     } catch {
-      return { connected: false, pageRankDecimal: null, globalRank: null }
+      return {
+        connected: false,
+        pageRankDecimal: null,
+        globalRank: null,
+        referringDomains: null,
+      }
     }
   }
 
@@ -204,11 +231,14 @@ export class RealSeoMetricsProvider implements SeoMetricsProvider {
       siteUrl: originUrl,
       organicTraffic,
       backlinks: {
-        connected: false,
-        source: 'unconnected',
+        connected: opr.connected && opr.referringDomains !== null,
+        source: opr.connected && opr.referringDomains !== null ? 'openpagerank' : 'unconnected',
         totalBacklinks: null,
-        referringDomains: null,
-        note: 'Exact web-wide backlink counts require a paid backlink index (Semrush/Ahrefs); never fabricated.',
+        referringDomains: opr.referringDomains,
+        note:
+          opr.connected && opr.referringDomains !== null
+            ? `Common Crawl referring domains via OpenPageRank (Authority ${opr.pageRankDecimal}/10)`
+            : 'Add free OPENPAGERANK_API_KEY (openpagerank.keywordseverywhere.com) for referring domains.',
       },
       domainAuthority: {
         connected: opr.connected,
@@ -231,18 +261,24 @@ export class RealSeoMetricsProvider implements SeoMetricsProvider {
         { method: 'GET', signal: AbortSignal.timeout(6_000) }
       )
       if (!res.ok) {
-        return { source: 'unavailable', trancoRank: null, inTop1M: false }
+        return { source: 'unavailable', trancoRank: null, rankDelta30d: null, inTop1M: false }
       }
       const json = (await res.json().catch(() => null)) as {
         ranks?: Array<{ rank?: number }>
       } | null
-      const latestRank = json?.ranks?.[0]?.rank
-      if (typeof latestRank === 'number') {
-        return { source: 'tranco', trancoRank: latestRank, inTop1M: true }
+      const validRanks = (json?.ranks ?? [])
+        .map((r) => r.rank)
+        .filter((r): r is number => typeof r === 'number')
+      if (validRanks.length > 0) {
+        const latestRank = validRanks[0]
+        const oldestRank = validRanks[validRanks.length - 1]
+        // Positive delta means the domain moved up (smaller rank number)
+        const rankDelta30d = validRanks.length > 1 ? oldestRank - latestRank : null
+        return { source: 'tranco', trancoRank: latestRank, rankDelta30d, inTop1M: true }
       }
-      return { source: 'tranco', trancoRank: null, inTop1M: false }
+      return { source: 'tranco', trancoRank: null, rankDelta30d: null, inTop1M: false }
     } catch {
-      return { source: 'unavailable', trancoRank: null, inTop1M: false }
+      return { source: 'unavailable', trancoRank: null, rankDelta30d: null, inTop1M: false }
     }
   }
 

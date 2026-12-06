@@ -7,11 +7,16 @@ import {
   type PageSpeedStrategy,
 } from '../../integrations/pagespeed'
 import { generateStructured, type AiProvider } from '../../lib/ai'
+import { getServerEnv } from '../../lib/env'
 import { enqueueJob } from '../../lib/jobs'
-import { validatePublicUrl, type SafeFetchOptions } from '../../lib/net/safe-fetch'
+import { safeFetch, validatePublicUrl, type SafeFetchOptions } from '../../lib/net/safe-fetch'
+import { analyzeCrawledSite } from './analyzer'
 import {
   checkLlmsTxtExists,
   checkSitemapExists,
+  extractH1Texts,
+  extractMetaContent,
+  extractTitle,
   runDeterministicChecks,
   type DeterministicChecksResult,
 } from './checks'
@@ -312,6 +317,7 @@ export function computeSeoReportInputHash(input: {
     .sort()
   const payload = JSON.stringify({
     promptId: SEO_REPORT_PROMPT_ID,
+    providerMode: getServerEnv().USE_MOCK_PROVIDERS ? 'mock' : 'live',
     score: input.score,
     coreWebVitals: input.coreWebVitals ?? null,
     findings: normalizedFindings,
@@ -644,28 +650,176 @@ export async function listSeoArticles(
 
 export function computeKeywordInputHash(input: {
   seedTopic: string
+  websiteUrl?: string
   location?: string
 }): string {
   const payload = JSON.stringify({
     promptId: SEO_KEYWORDS_PROMPT_ID,
+    providerMode: getServerEnv().USE_MOCK_PROVIDERS ? 'mock' : 'live',
     seedTopic: input.seedTopic.trim().toLowerCase(),
+    websiteUrl: input.websiteUrl?.trim().toLowerCase() ?? null,
     location: input.location?.trim().toLowerCase() ?? null,
   })
   return crypto.createHash('sha256').update(payload).digest('hex')
 }
 
+interface WebsiteKeywordContext {
+  websiteUrl: string
+  domain: string
+  siteTitles: string[]
+  siteH1s: string[]
+  siteDescription: string | null
+  siteKeywords: string[]
+}
+
+async function extractWebsiteKeywordContext(
+  supabase: SupabaseClient,
+  orgId: string,
+  params: { auditId?: string; websiteUrl?: string },
+  fetchOptions?: SafeFetchOptions
+): Promise<WebsiteKeywordContext | null> {
+  if (!params.websiteUrl && !params.auditId) return null
+
+  const normalizedTarget = params.websiteUrl ? normalizeSeedUrl(params.websiteUrl) : null
+
+  // Try matching existing crawled audit pages first
+  let matchedAudit: { id: string; seed_url: string; normalized_origin: string } | null = null
+  if (params.auditId) {
+    const { data } = await supabase
+      .from('seo_audits')
+      .select('id, seed_url, normalized_origin')
+      .eq('id', params.auditId)
+      .eq('org_id', orgId)
+      .maybeSingle()
+    if (
+      data &&
+      (!normalizedTarget || data.normalized_origin === normalizedTarget.origin)
+    ) {
+      matchedAudit = data as { id: string; seed_url: string; normalized_origin: string }
+    }
+  } else if (normalizedTarget) {
+    const { data } = await supabase
+      .from('seo_audits')
+      .select('id, seed_url, normalized_origin')
+      .eq('org_id', orgId)
+      .eq('normalized_origin', normalizedTarget.origin)
+      .eq('status', 'completed')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (data) {
+      matchedAudit = data as { id: string; seed_url: string; normalized_origin: string }
+    }
+  }
+
+  if (matchedAudit) {
+    const { data: pageRows } = await supabase
+      .from('seo_pages')
+      .select('*')
+      .eq('audit_id', matchedAudit.id)
+      .eq('org_id', orgId)
+      .limit(15)
+
+    const pages = (pageRows ?? []).map((r) => seoPageSchema.parse(r))
+    if (pages.length > 0) {
+      const report = analyzeCrawledSite(matchedAudit, pages)
+      const siteTitles = pages
+        .map((p) => (p.html_snapshot ? extractTitle(p.html_snapshot) : null))
+        .filter((t): t is string => Boolean(t))
+      const siteH1s = pages
+        .flatMap((p) => (p.html_snapshot ? extractH1Texts(p.html_snapshot) : []))
+        .filter(Boolean)
+      const siteDescription =
+        pages[0]?.html_snapshot ? extractMetaContent(pages[0].html_snapshot, 'description') : null
+      const domain = new URL(matchedAudit.seed_url).hostname.replace(/^www\./i, '')
+      return {
+        websiteUrl: normalizedTarget?.seedUrl ?? matchedAudit.seed_url,
+        domain,
+        siteTitles: Array.from(new Set(siteTitles)).slice(0, 6),
+        siteH1s: Array.from(new Set(siteH1s)).slice(0, 6),
+        siteDescription,
+        siteKeywords: report.topKeywords.slice(0, 15).map((k) => k.term),
+      }
+    }
+  }
+
+  if (!normalizedTarget) return null
+
+  const res = await safeFetch(normalizedTarget.seedUrl, {
+    maxBytes: 524_288,
+    timeoutMs: 8_000,
+    maxRedirects: 3,
+    ...fetchOptions,
+  })
+  const nowIso = new Date().toISOString()
+  const syntheticPage = seoPageSchema.parse({
+    id: '00000000-0000-4000-8000-000000000001',
+    org_id: orgId,
+    audit_id: '00000000-0000-4000-8000-000000000002',
+    url: res.finalUrl,
+    status_code: res.status,
+    content_type: res.contentType,
+    byte_size: res.byteSize,
+    fetch_ms: res.durationMs,
+    links_found: [],
+    html_snapshot: res.body.slice(0, 150_000),
+    error_message: null,
+    created_at: nowIso,
+    updated_at: nowIso,
+  })
+
+  const report = analyzeCrawledSite(
+    { seed_url: res.finalUrl, normalized_origin: normalizedTarget.origin },
+    [syntheticPage]
+  )
+  const title = extractTitle(res.body)
+  const h1s = extractH1Texts(res.body)
+  const description = extractMetaContent(res.body, 'description')
+  const domain = new URL(res.finalUrl).hostname.replace(/^www\./i, '')
+
+  return {
+    websiteUrl: res.finalUrl,
+    domain,
+    siteTitles: title ? [title] : [],
+    siteH1s: h1s.slice(0, 6),
+    siteDescription: description,
+    siteKeywords: report.topKeywords.slice(0, 15).map((k) => k.term),
+  }
+}
+
 /**
- * Generates (or returns cached) keyword clusters + intent, enforcing `"estimated"` volume labels.
+ * Generates (or returns cached) keyword clusters + intent, optionally grounded in a live website URL,
+ * and enforces `"estimated"` volume labels.
  */
 export async function generateKeywordResearch(
   supabase: SupabaseClient,
   orgId: string,
   input: KeywordResearchInput,
-  options?: { aiProvider?: AiProvider }
-): Promise<{ record: SeoKeywordResearchRecord; cached: boolean }> {
+  options?: { aiProvider?: AiProvider; fetchOptions?: SafeFetchOptions }
+): Promise<{
+  record: SeoKeywordResearchRecord
+  cached: boolean
+  websiteContextUsed: WebsiteKeywordContext | null
+}> {
   const parsed = keywordResearchInputSchema.parse(input)
+  const websiteContext = await extractWebsiteKeywordContext(
+    supabase,
+    orgId,
+    { auditId: parsed.auditId, websiteUrl: parsed.websiteUrl },
+    options?.fetchOptions
+  )
+
+  const effectiveSeedTopic = (
+    parsed.seedTopic?.trim() ||
+    websiteContext?.siteKeywords[0] ||
+    websiteContext?.siteTitles[0] ||
+    websiteContext?.domain ||
+    'business services'
+  ).slice(0, 200)
+
   const inputHash = computeKeywordInputHash({
-    seedTopic: parsed.seedTopic,
+    seedTopic: effectiveSeedTopic,
+    websiteUrl: websiteContext?.websiteUrl,
     location: parsed.location,
   })
 
@@ -684,13 +838,19 @@ export async function generateKeywordResearch(
       return {
         record: seoKeywordResearchRecordSchema.parse(existing),
         cached: true,
+        websiteContextUsed: websiteContext,
       }
     }
   }
 
   const promptInput = {
-    seedTopic: parsed.seedTopic,
+    seedTopic: effectiveSeedTopic,
     location: parsed.location,
+    websiteUrl: websiteContext?.websiteUrl,
+    siteTitles: websiteContext?.siteTitles,
+    siteH1s: websiteContext?.siteH1s,
+    siteDescription: websiteContext?.siteDescription,
+    siteKeywords: websiteContext?.siteKeywords,
   }
 
   const output = await generateStructured(
@@ -722,7 +882,7 @@ export async function generateKeywordResearch(
     .insert({
       org_id: orgId,
       audit_id: parsed.auditId ?? null,
-      seed_topic: parsed.seedTopic,
+      seed_topic: effectiveSeedTopic,
       location: parsed.location ?? null,
       input_hash: inputHash,
       volume_source: 'estimated',
@@ -738,6 +898,7 @@ export async function generateKeywordResearch(
   return {
     record: seoKeywordResearchRecordSchema.parse(inserted),
     cached: false,
+    websiteContextUsed: websiteContext,
   }
 }
 
@@ -767,6 +928,7 @@ export function computeBacklinkInputHash(input: {
 }): string {
   const payload = JSON.stringify({
     promptId: SEO_BACKLINKS_PROMPT_ID,
+    providerMode: getServerEnv().USE_MOCK_PROVIDERS ? 'mock' : 'live',
     businessName: input.businessName.trim().toLowerCase(),
     niche: input.niche.trim().toLowerCase(),
     location: input.location?.trim().toLowerCase() ?? null,

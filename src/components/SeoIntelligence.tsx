@@ -3,12 +3,15 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle,
+  ArrowLeftRight,
   Check,
   CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
   FileCode,
   Globe,
+  Layers,
   Link2,
   RefreshCw,
   Search,
@@ -19,6 +22,7 @@ import {
 import confetti from 'canvas-confetti'
 import type { BusinessProfile, KeywordItem, SeoIssue } from '../data/mockData'
 import type { DomainMetricsResult } from '../integrations/seo-metrics/types'
+import type { CompetitorSiteComparison, SiteExplorerReport } from '../modules/seo/analyzer'
 import type {
   SeoArticleRecord,
   SeoAuditRecord,
@@ -48,13 +52,23 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
       ? currentProfile.website
       : ''
   )
-  const [activeTab, setActiveTab] = useState<'audit' | 'articles' | 'keywords' | 'backlinks'>('audit')
+  const [activeTab, setActiveTab] = useState<
+    'audit' | 'explorer' | 'competitor' | 'articles' | 'keywords' | 'backlinks'
+  >('audit')
+  const [explorerSubTab, setExplorerSubTab] = useState<'pages' | 'keywords' | 'links'>('pages')
+  const [findingFilter, setFindingFilter] = useState<'all' | 'critical' | 'warning' | 'info'>('all')
 
   // Live audit state
   const [audits, setAudits] = useState<SeoAuditRecord[]>([])
   const [activeAudit, setActiveAudit] = useState<SeoAuditRecord | null>(null)
   const [auditPages, setAuditPages] = useState<SeoPageRecord[]>([])
   const [auditFindings, setAuditFindings] = useState<SeoFindingRecord[]>([])
+  const [siteExplorer, setSiteExplorer] = useState<SiteExplorerReport | null>(null)
+  const [competitorUrlInput, setCompetitorUrlInput] = useState('')
+  const [selectedCompetitorAuditId, setSelectedCompetitorAuditId] = useState('')
+  const [competitorComparison, setCompetitorComparison] = useState<CompetitorSiteComparison | null>(null)
+  const [isComparingCompetitor, setIsComparingCompetitor] = useState(false)
+  const [competitorError, setCompetitorError] = useState<string | null>(null)
   const [isLoadingInitial, setIsLoadingInitial] = useState(false)
   const [isScanning, setIsScanning] = useState(false)
   const [scanProgress, setScanProgress] = useState(0)
@@ -142,15 +156,18 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
                 audit: SeoAuditRecord
                 pages: SeoPageRecord[]
                 findings: SeoFindingRecord[]
+                siteExplorer?: SiteExplorerReport
               }
               setActiveAudit(detail.audit)
               setAuditPages(detail.pages ?? [])
               setAuditFindings(detail.findings ?? [])
+              setSiteExplorer(detail.siteExplorer ?? null)
             }
           } else {
             setActiveAudit(null)
             setAuditPages([])
             setAuditFindings([])
+            setSiteExplorer(null)
           }
         }
 
@@ -246,6 +263,7 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
           audit?: SeoAuditRecord
           pages?: SeoPageRecord[]
           findings?: SeoFindingRecord[]
+          siteExplorer?: SiteExplorerReport
         }
 
         if (!stepRes.ok || !stepJson.audit) {
@@ -256,6 +274,7 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         setActiveAudit(currentAudit)
         setAuditPages(stepJson.pages ?? [])
         setAuditFindings(stepJson.findings ?? [])
+        if (stepJson.siteExplorer) setSiteExplorer(stepJson.siteExplorer)
 
         done = Boolean(stepJson.done)
         const pct = done
@@ -301,6 +320,7 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         audit?: SeoAuditRecord
         pages?: SeoPageRecord[]
         findings?: SeoFindingRecord[]
+        siteExplorer?: SiteExplorerReport
       }
       if (!res.ok || !data.audit) {
         throw new Error(data.error ?? 'Failed to load audit')
@@ -308,6 +328,7 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
       setActiveAudit(data.audit)
       setAuditPages(data.pages ?? [])
       setAuditFindings(data.findings ?? [])
+      setSiteExplorer(data.siteExplorer ?? null)
     } catch (err) {
       setAuditError(err instanceof Error ? err.message : 'Failed to load audit')
     }
@@ -433,6 +454,80 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
       setBacklinkError(err instanceof Error ? err.message : 'Backlink finder failed')
     } finally {
       setIsGeneratingBacklinks(false)
+    }
+  }
+
+  const handleCompareWithCompetitor = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!isLiveOrg || !activeAudit) return
+    setCompetitorError(null)
+    setIsComparingCompetitor(true)
+
+    try {
+      let compAuditId = selectedCompetitorAuditId
+      const targetCompUrl = competitorUrlInput.trim()
+
+      if (targetCompUrl) {
+        const startRes = await fetch('/api/seo/audits', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ orgId, url: targetCompUrl, maxPages: 10 }),
+        })
+        const startJson = (await startRes.json()) as {
+          ok?: boolean
+          error?: string
+          audit?: SeoAuditRecord
+        }
+        if (!startRes.ok || !startJson.audit) {
+          throw new Error(startJson.error ?? 'Failed to start competitor crawl')
+        }
+        let compAudit = startJson.audit
+        let done = false
+        let steps = 0
+        while (!done && steps < 4) {
+          steps += 1
+          const stepRes = await fetch(`/api/seo/audits/${encodeURIComponent(compAudit.id)}/step`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ orgId }),
+          })
+          const stepJson = (await stepRes.json()) as {
+            ok?: boolean
+            error?: string
+            done?: boolean
+            audit?: SeoAuditRecord
+          }
+          if (!stepRes.ok || !stepJson.audit) {
+            throw new Error(stepJson.error ?? 'Competitor crawl step failed')
+          }
+          compAudit = stepJson.audit
+          done = Boolean(stepJson.done)
+        }
+        compAuditId = compAudit.id
+        setSelectedCompetitorAuditId(compAuditId)
+        setAudits((prev) => [compAudit, ...prev.filter((a) => a.id !== compAudit.id)])
+      }
+
+      if (!compAuditId) {
+        throw new Error('Select a previously scanned domain or enter a competitor URL.')
+      }
+
+      const cmpRes = await fetch(
+        `/api/seo/competitor-compare?primaryAuditId=${encodeURIComponent(activeAudit.id)}&competitorAuditId=${encodeURIComponent(compAuditId)}&orgId=${encodeURIComponent(orgId)}`
+      )
+      const cmpJson = (await cmpRes.json()) as {
+        ok?: boolean
+        error?: string
+        comparison?: CompetitorSiteComparison
+      }
+      if (!cmpRes.ok || !cmpJson.comparison) {
+        throw new Error(cmpJson.error ?? 'Failed to compare domains')
+      }
+      setCompetitorComparison(cmpJson.comparison)
+    } catch (err) {
+      setCompetitorError(err instanceof Error ? err.message : 'Competitor comparison failed')
+    } finally {
+      setIsComparingCompetitor(false)
     }
   }
 
@@ -631,6 +726,26 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
             Health &amp; Fixes ({auditFindings.length})
           </button>
           <button
+            onClick={() => setActiveTab('explorer')}
+            className={`pb-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'explorer'
+                ? 'border-slate-900 text-slate-900'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Site Explorer ({siteExplorer?.pages.length ?? auditPages.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('competitor')}
+            className={`pb-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'competitor'
+                ? 'border-slate-900 text-slate-900'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Competitor Gap
+          </button>
+          <button
             onClick={() => setActiveTab('articles')}
             className={`pb-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'articles'
@@ -691,15 +806,21 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
 
           <div className="clean-card p-4 bg-white space-y-1">
             <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-              <span>Backlinks Total</span>
+              <span>Referring Domains</span>
               <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] text-slate-700">
-                {domainMetrics.backlinks.connected ? 'Live' : 'Not Connected'}
+                {domainMetrics.backlinks.source === 'openpagerank'
+                  ? 'OpenPageRank'
+                  : domainMetrics.backlinks.connected
+                    ? 'Live'
+                    : 'Not Connected'}
               </span>
             </div>
             <div className="text-xl font-bold font-mono text-slate-900">
-              {domainMetrics.backlinks.totalBacklinks !== null
-                ? domainMetrics.backlinks.totalBacklinks.toLocaleString()
-                : '—'}
+              {domainMetrics.backlinks.referringDomains !== null
+                ? domainMetrics.backlinks.referringDomains.toLocaleString()
+                : domainMetrics.backlinks.totalBacklinks !== null
+                  ? domainMetrics.backlinks.totalBacklinks.toLocaleString()
+                  : '—'}
             </div>
             <p className="text-[11px] text-slate-500">{domainMetrics.backlinks.note}</p>
           </div>
@@ -715,7 +836,9 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
               {crawledStats.discoveredLinks.toLocaleString()}
             </div>
             <p className="text-[11px] text-slate-500">
-              Unique internal URLs found across {crawledStats.pagesCrawled} crawled page(s)
+              {siteExplorer
+                ? `${siteExplorer.summary.uniqueExternalDomains} outbound domain(s) · ${crawledStats.pagesCrawled} page(s)`
+                : `Unique internal URLs across ${crawledStats.pagesCrawled} crawled page(s)`}
             </p>
           </div>
 
@@ -730,12 +853,28 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
                     : 'Unavailable'}
               </span>
             </div>
-            <div className="text-xl font-bold font-mono text-slate-900">
-              {domainMetrics.globalPopularity.trancoRank !== null
-                ? `#${domainMetrics.globalPopularity.trancoRank.toLocaleString()}`
-                : domainMetrics.globalPopularity.inTop1M === false
-                  ? 'Outside Top 1M'
-                  : '—'}
+            <div className="text-xl font-bold font-mono text-slate-900 flex items-baseline gap-2">
+              <span>
+                {domainMetrics.globalPopularity.trancoRank !== null
+                  ? `#${domainMetrics.globalPopularity.trancoRank.toLocaleString()}`
+                  : domainMetrics.globalPopularity.inTop1M === false
+                    ? 'Outside Top 1M'
+                    : '—'}
+              </span>
+              {domainMetrics.globalPopularity.rankDelta30d !== null &&
+                domainMetrics.globalPopularity.rankDelta30d !== 0 && (
+                  <span
+                    className={`text-[11px] font-mono ${
+                      domainMetrics.globalPopularity.rankDelta30d > 0
+                        ? 'text-emerald-700'
+                        : 'text-rose-700'
+                    }`}
+                  >
+                    {domainMetrics.globalPopularity.rankDelta30d > 0
+                      ? `▲${domainMetrics.globalPopularity.rankDelta30d.toLocaleString()}`
+                      : `▼${Math.abs(domainMetrics.globalPopularity.rankDelta30d).toLocaleString()}`}
+                  </span>
+                )}
             </div>
             <p className="text-[11px] text-slate-500">
               {domainMetrics.cruxFieldTraffic.hasFieldData &&
@@ -983,9 +1122,27 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
                 )}
 
                 <div className="clean-card p-5 space-y-3 bg-white">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Deterministic Findings ({auditFindings.length})
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Deterministic Findings ({auditFindings.length})
+                    </h3>
+                    <div className="flex items-center gap-1.5">
+                      {(['all', 'critical', 'warning', 'info'] as const).map((sev) => (
+                        <button
+                          key={sev}
+                          type="button"
+                          onClick={() => setFindingFilter(sev)}
+                          className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase cursor-pointer border ${
+                            findingFilter === sev
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {sev}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {auditFindings.length === 0 ? (
                     <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -993,7 +1150,9 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {auditFindings.map((finding) => {
+                      {auditFindings
+                        .filter((f) => findingFilter === 'all' || f.severity === findingFilter)
+                        .map((finding) => {
                         const pageUrl =
                           typeof finding.details?.url === 'string' ? finding.details.url : null
                         return (
@@ -1057,7 +1216,426 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         </div>
       )}
 
-      {/* TAB 2: AI ARTICLE GENERATOR */}
+      {/* TAB 2: SITE EXPLORER (AHREFS / SEMRUSH STYLE) */}
+      {activeTab === 'explorer' && (
+        <div className="space-y-5">
+          {!siteExplorer ? (
+            <div className="clean-card p-8 text-center text-xs text-slate-500 bg-white">
+              Run a website scan first to inspect page-level metrics, internal link graph, extracted
+              on-site keywords, and external outbound links.
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="clean-card p-4 bg-white">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">Healthy 2xx</div>
+                  <div className="text-lg font-bold font-mono text-emerald-700">
+                    {siteExplorer.summary.healthy2xxPages}/{siteExplorer.summary.totalPages}
+                  </div>
+                </div>
+                <div className="clean-card p-4 bg-white">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">Avg Word Count</div>
+                  <div className="text-lg font-bold font-mono text-slate-900">
+                    {siteExplorer.summary.avgWordCount}
+                  </div>
+                </div>
+                <div className="clean-card p-4 bg-white">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">Avg Load Time</div>
+                  <div className="text-lg font-bold font-mono text-slate-900">
+                    {siteExplorer.summary.avgFetchMs}ms
+                  </div>
+                </div>
+                <div className="clean-card p-4 bg-white">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">Orphan Pages</div>
+                  <div className="text-lg font-bold font-mono text-amber-700">
+                    {siteExplorer.summary.orphanPagesCount}
+                  </div>
+                </div>
+                <div className="clean-card p-4 bg-white">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">
+                    Duplicate Titles
+                  </div>
+                  <div className="text-lg font-bold font-mono text-slate-900">
+                    {siteExplorer.summary.duplicateTitleGroupsCount}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                {(
+                  [
+                    ['pages', `Pages Matrix (${siteExplorer.pages.length})`],
+                    ['keywords', `Extracted Site Keywords (${siteExplorer.topKeywords.length})`],
+                    ['links', `External Links & Duplicates (${siteExplorer.externalTargets.length})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setExplorerSubTab(key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                      explorerSubTab === key
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {explorerSubTab === 'pages' && (
+                <div className="clean-card overflow-hidden bg-white">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase text-slate-500">
+                          <th className="py-2.5 px-4">URL</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-3">Words</th>
+                          <th className="py-2.5 px-3">Title Len</th>
+                          <th className="py-2.5 px-3">H1</th>
+                          <th className="py-2.5 px-3">In Links</th>
+                          <th className="py-2.5 px-3">Load</th>
+                          <th className="py-2.5 px-4">Schema</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs">
+                        {siteExplorer.pages.map((row) => (
+                          <tr key={row.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-4 font-mono text-slate-800 max-w-xs truncate">
+                              {row.url}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono">
+                              <span
+                                className={
+                                  row.statusCode && row.statusCode < 300
+                                    ? 'text-emerald-700 font-semibold'
+                                    : 'text-rose-700 font-semibold'
+                                }
+                              >
+                                {row.statusCode ?? 'ERR'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700">{row.wordCount}</td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700">
+                              {row.titleLength}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700">{row.h1Count}</td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700">
+                              {row.inboundInternalLinks}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-500">{row.fetchMs}ms</td>
+                            <td className="py-2.5 px-4 text-[11px] text-slate-600">
+                              {row.schemaTypes.length > 0 ? row.schemaTypes.join(', ') : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {explorerSubTab === 'keywords' && (
+                <div className="clean-card overflow-hidden bg-white">
+                  <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-blue-600" />
+                      Real On-Page Keywords Extracted from Crawled Copy
+                    </span>
+                    <span className="text-[11px] text-slate-500">100% deterministic</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+                          <th className="py-2.5 px-4">Term / Phrase</th>
+                          <th className="py-2.5 px-3">Occurrences</th>
+                          <th className="py-2.5 px-3">Pages</th>
+                          <th className="py-2.5 px-3">In Title</th>
+                          <th className="py-2.5 px-3">In H1</th>
+                          <th className="py-2.5 px-4">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs">
+                        {siteExplorer.topKeywords.map((kw) => (
+                          <tr key={kw.term} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-4 font-semibold text-slate-900">{kw.term}</td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700">
+                              {kw.occurrences}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700">
+                              {kw.pagesCount}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono">
+                              {kw.inTitle ? (
+                                <span className="text-emerald-700">Yes</span>
+                              ) : (
+                                <span className="text-amber-700">No</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono">
+                              {kw.inH1 ? (
+                                <span className="text-emerald-700">Yes</span>
+                              ) : (
+                                <span className="text-amber-700">No</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-4 flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSeedTopic(kw.term)
+                                  setActiveTab('keywords')
+                                }}
+                                className="text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold cursor-pointer"
+                              >
+                                Cluster
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setArticleTopic(kw.term)
+                                  setArticleKeyword(kw.term)
+                                  setActiveTab('articles')
+                                }}
+                                className="text-[11px] px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
+                              >
+                                Write Article
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {explorerSubTab === 'links' && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="clean-card p-5 space-y-3 bg-white">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
+                      External Outbound Links ({siteExplorer.externalTargets.length})
+                    </h4>
+                    {siteExplorer.externalTargets.length === 0 ? (
+                      <p className="text-xs text-slate-500">No outbound external links detected.</p>
+                    ) : (
+                      <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto text-xs">
+                        {siteExplorer.externalTargets.map((ext) => (
+                          <div
+                            key={ext.url}
+                            className="py-2 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-900 truncate">
+                                {ext.domain}
+                              </div>
+                              <div className="text-[11px] font-mono text-slate-500 truncate">
+                                {ext.url}
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+                              {ext.nofollow ? 'nofollow' : 'dofollow'} · {ext.sourcePagesCount}p
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="clean-card p-5 space-y-4 bg-white">
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                        Orphan Pages ({siteExplorer.orphanPages.length})
+                      </h4>
+                      {siteExplorer.orphanPages.length === 0 ? (
+                        <p className="text-xs text-slate-500">
+                          Every crawled page has at least 1 internal inbound link.
+                        </p>
+                      ) : (
+                        <ul className="space-y-1 text-xs font-mono text-amber-800">
+                          {siteExplorer.orphanPages.map((u) => (
+                            <li key={u} className="truncate">
+                              {u}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                        Duplicate Titles ({siteExplorer.duplicateTitles.length})
+                      </h4>
+                      {siteExplorer.duplicateTitles.length === 0 ? (
+                        <p className="text-xs text-slate-500">No duplicate titles detected.</p>
+                      ) : (
+                        <div className="space-y-2 text-xs">
+                          {siteExplorer.duplicateTitles.map((d) => (
+                            <div key={d.value} className="p-2 rounded bg-amber-50 border border-amber-200">
+                              <div className="font-semibold text-amber-900">{d.value}</div>
+                              <div className="text-[11px] font-mono text-amber-800">
+                                {d.urls.length} pages
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: COMPETITOR GAP */}
+      {activeTab === 'competitor' && (
+        <div className="space-y-5">
+          {!activeAudit ? (
+            <div className="clean-card p-8 text-center text-xs text-slate-500 bg-white">
+              Scan your primary website first, then enter a competitor URL below to compare
+              scores, content depth, schema adoption, and keyword gaps side by side.
+            </div>
+          ) : (
+            <>
+              <form
+                onSubmit={handleCompareWithCompetitor}
+                className="clean-card p-5 bg-white grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
+              >
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700 block">
+                    Scan New Competitor URL
+                  </label>
+                  <input
+                    type="url"
+                    value={competitorUrlInput}
+                    onChange={(e) => setCompetitorUrlInput(e.target.value)}
+                    placeholder="https://competitor.com"
+                    className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700 block">
+                    Or Compare Existing Audit
+                  </label>
+                  <select
+                    value={selectedCompetitorAuditId}
+                    onChange={(e) => setSelectedCompetitorAuditId(e.target.value)}
+                    className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900"
+                  >
+                    <option value="">Select a crawled audit...</option>
+                    {audits
+                      .filter((a) => a.id !== activeAudit.id)
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.normalized_origin} (Score: {a.score ?? '—'})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  disabled={isComparingCompetitor}
+                  className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  <span>{isComparingCompetitor ? 'Comparing...' : 'Compare Domains'}</span>
+                </button>
+              </form>
+
+              {competitorError && (
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                  {competitorError}
+                </div>
+              )}
+
+              {competitorComparison && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(
+                      [
+                        ['Your Site', competitorComparison.primary],
+                        ['Competitor', competitorComparison.competitor],
+                      ] as const
+                    ).map(([label, side]) => (
+                      <div key={side.auditId} className="clean-card p-5 bg-white space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase text-slate-500">
+                            {label}
+                          </span>
+                          <span className="font-mono text-xs font-bold text-slate-900">
+                            {side.origin}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-2 text-center text-xs">
+                          <div className="p-2 rounded bg-slate-50 border border-slate-200">
+                            <div className="text-[10px] text-slate-500">Score</div>
+                            <div className="font-mono font-bold text-slate-900">
+                              {side.score ?? '—'}
+                            </div>
+                          </div>
+                          <div className="p-2 rounded bg-slate-50 border border-slate-200">
+                            <div className="text-[10px] text-slate-500">Avg Words</div>
+                            <div className="font-mono font-bold text-slate-900">
+                              {side.avgWordCount}
+                            </div>
+                          </div>
+                          <div className="p-2 rounded bg-slate-50 border border-slate-200">
+                            <div className="text-[10px] text-slate-500">Avg Load</div>
+                            <div className="font-mono font-bold text-slate-900">
+                              {side.avgFetchMs}ms
+                            </div>
+                          </div>
+                          <div className="p-2 rounded bg-slate-50 border border-slate-200">
+                            <div className="text-[10px] text-slate-500">Schema %</div>
+                            <div className="font-mono font-bold text-slate-900">
+                              {side.schemaPagesPct}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="clean-card p-5 bg-white space-y-3">
+                    <h4 className="text-sm font-bold text-slate-900">
+                      Competitor Keyword Gaps ({competitorComparison.competitorOnlyKeywords.length}{' '}
+                      terms they target that you do not)
+                    </h4>
+                    {competitorComparison.competitorOnlyKeywords.length === 0 ? (
+                      <p className="text-xs text-slate-500">No unique competitor terms found.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {competitorComparison.competitorOnlyKeywords.slice(0, 20).map((kw) => (
+                          <button
+                            key={kw.term}
+                            type="button"
+                            onClick={() => {
+                              setArticleTopic(kw.term)
+                              setArticleKeyword(kw.term)
+                              setActiveTab('articles')
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-900 hover:text-white border border-slate-200 text-xs font-medium text-slate-800 cursor-pointer transition-colors"
+                          >
+                            {kw.term} ({kw.occurrences}) · Write Article
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: AI ARTICLE GENERATOR */}
       {activeTab === 'articles' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form onSubmit={handleGenerateArticle} className="clean-card p-6 space-y-4 h-fit bg-white">
