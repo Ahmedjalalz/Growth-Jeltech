@@ -95,7 +95,13 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
   // Keywords state
   const [keywordRuns, setKeywordRuns] = useState<SeoKeywordResearchRecord[]>([])
   const [seedTopic, setSeedTopic] = useState('')
+  const [keywordWebsiteUrl, setKeywordWebsiteUrl] = useState('')
   const [keywordLocation, setKeywordLocation] = useState('')
+  const [keywordSiteContext, setKeywordSiteContext] = useState<{
+    websiteUrl: string
+    siteTitles: string[]
+    siteKeywords: string[]
+  } | null>(null)
   const [isGeneratingKeywords, setIsGeneratingKeywords] = useState(false)
   const [keywordError, setKeywordError] = useState<string | null>(null)
 
@@ -148,6 +154,7 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
           if (list.length > 0) {
             const latest = list[0]
             setUrlInput((prev) => prev || latest.seed_url)
+            setKeywordWebsiteUrl((prev) => prev || latest.seed_url)
             const detailRes = await fetch(
               `/api/seo/audits/${encodeURIComponent(latest.id)}?orgId=${encodeURIComponent(orgId)}`
             )
@@ -381,8 +388,9 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
     e.preventDefault()
     if (!isLiveOrg) return
     const topic = seedTopic.trim()
-    if (!topic) {
-      setKeywordError('Enter a seed topic to research.')
+    const siteLink = keywordWebsiteUrl.trim()
+    if (!topic && !siteLink) {
+      setKeywordError('Enter a website link or a seed topic to research.')
       return
     }
 
@@ -394,7 +402,8 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           orgId,
-          seedTopic: topic,
+          seedTopic: topic || undefined,
+          websiteUrl: siteLink || undefined,
           location: keywordLocation.trim() || undefined,
           auditId: activeAudit?.id,
         }),
@@ -403,12 +412,18 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         ok?: boolean
         error?: string
         record?: SeoKeywordResearchRecord
+        websiteContextUsed?: {
+          websiteUrl: string
+          siteTitles: string[]
+          siteKeywords: string[]
+        } | null
       }
       if (!res.ok || !json.record) {
         throw new Error(json.error ?? 'Keyword research failed')
       }
       const created = json.record
       setKeywordRuns((prev) => [created, ...prev.filter((r) => r.id !== created.id)])
+      setKeywordSiteContext(json.websiteContextUsed ?? null)
     } catch (err) {
       setKeywordError(err instanceof Error ? err.message : 'Keyword research failed')
     } finally {
@@ -1787,25 +1802,38 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         </div>
       )}
 
-      {/* TAB 3: TARGET KEYWORDS */}
+      {/* TAB 5: TARGET KEYWORDS */}
       {activeTab === 'keywords' && (
         <div className="space-y-5">
           <form
             onSubmit={handleResearchKeywords}
-            className="clean-card p-5 bg-white flex flex-col sm:flex-row gap-3 items-end"
+            className="clean-card p-5 bg-white grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
           >
-            <div className="flex-1 w-full space-y-1">
-              <label className="text-xs font-semibold text-slate-700 block">Seed Topic</label>
+            <div className="md:col-span-4 space-y-1">
+              <label className="text-xs font-semibold text-slate-700 block">
+                Website Link (reads live site content)
+              </label>
               <input
-                type="text"
-                required
-                value={seedTopic}
-                onChange={(e) => setSeedTopic(e.target.value)}
-                placeholder="e.g. logistics & freight services"
+                type="url"
+                value={keywordWebsiteUrl}
+                onChange={(e) => setKeywordWebsiteUrl(e.target.value)}
+                placeholder="https://www.jdmileslogistics.com/"
                 className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900"
               />
             </div>
-            <div className="sm:w-56 w-full space-y-1">
+            <div className="md:col-span-3 space-y-1">
+              <label className="text-xs font-semibold text-slate-700 block">
+                Seed Topic (optional if URL given)
+              </label>
+              <input
+                type="text"
+                value={seedTopic}
+                onChange={(e) => setSeedTopic(e.target.value)}
+                placeholder="Auto-detected from website"
+                className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900"
+              />
+            </div>
+            <div className="md:col-span-3 space-y-1">
               <label className="text-xs font-semibold text-slate-700 block">
                 Location (optional)
               </label>
@@ -1813,18 +1841,46 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
                 type="text"
                 value={keywordLocation}
                 onChange={(e) => setKeywordLocation(e.target.value)}
-                placeholder="e.g. Karachi, Pakistan"
+                placeholder="e.g. United States"
                 className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-900"
               />
             </div>
-            <button
-              type="submit"
-              disabled={isGeneratingKeywords || !isLiveOrg}
-              className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shrink-0 cursor-pointer disabled:opacity-60"
-            >
-              {isGeneratingKeywords ? 'Researching...' : 'Research Keywords'}
-            </button>
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                disabled={isGeneratingKeywords || !isLiveOrg}
+                className="w-full px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer disabled:opacity-60"
+              >
+                {isGeneratingKeywords ? 'Researching...' : 'Research Keywords'}
+              </button>
+            </div>
           </form>
+
+          {keywordSiteContext && (
+            <div className="clean-card p-4 bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+              <div className="font-semibold text-slate-900">
+                Analyzed Website: <span className="font-mono">{keywordSiteContext.websiteUrl}</span>
+              </div>
+              {keywordSiteContext.siteTitles[0] && (
+                <div className="text-slate-600">
+                  Page Title: <span className="font-medium text-slate-800">{keywordSiteContext.siteTitles[0]}</span>
+                </div>
+              )}
+              {keywordSiteContext.siteKeywords.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <span className="text-[11px] text-slate-500">Detected terms:</span>
+                  {keywordSiteContext.siteKeywords.slice(0, 8).map((term) => (
+                    <span
+                      key={term}
+                      className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-mono text-slate-700"
+                    >
+                      {term}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {keywordError && (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
@@ -1834,8 +1890,8 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
 
           {!latestKeywords ? (
             <div className="clean-card p-8 text-center text-xs text-slate-500 bg-white">
-              Enter a seed topic above to generate keyword clusters with search intent and
-              estimated monthly volumes.
+              Paste any website URL (or enter a seed topic) above to research keyword clusters
+              tailored to that site&apos;s actual services and pages.
             </div>
           ) : (
             <div className="space-y-4">
@@ -1855,6 +1911,7 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
                           <th className="py-2.5 px-5">Intent</th>
                           <th className="py-2.5 px-5">Volume</th>
                           <th className="py-2.5 px-5">Difficulty</th>
+                          <th className="py-2.5 px-5">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs">
@@ -1866,6 +1923,19 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
                               {kw.volumeLabel ?? `${kw.estimatedMonthlyVolume}/mo (estimated)`}
                             </td>
                             <td className="py-3 px-5 font-mono text-slate-700">{kw.difficulty}</td>
+                            <td className="py-3 px-5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setArticleTopic(kw.term)
+                                  setArticleKeyword(kw.term)
+                                  setActiveTab('articles')
+                                }}
+                                className="text-[11px] px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
+                              >
+                                Write Article
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
