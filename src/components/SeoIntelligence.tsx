@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import type { BusinessProfile, KeywordItem, SeoIssue } from '../data/mockData'
+import type { DomainMetricsResult } from '../integrations/seo-metrics/types'
 import type {
   SeoArticleRecord,
   SeoAuditRecord,
@@ -95,6 +96,13 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
   const [isGeneratingBacklinks, setIsGeneratingBacklinks] = useState(false)
   const [backlinkError, setBacklinkError] = useState<string | null>(null)
 
+  // Truthful Domain Metrics (GSC + OpenPageRank + Crawled Links)
+  const [domainMetrics, setDomainMetrics] = useState<DomainMetricsResult | null>(null)
+  const [crawledStats, setCrawledStats] = useState<{
+    pagesCrawled: number
+    discoveredLinks: number
+  }>({ pagesCrawled: 0, discoveredLinks: 0 })
+
   const handleCopy = (key: string, text: string) => {
     void navigator.clipboard.writeText(text)
     setCopiedKey(key)
@@ -109,11 +117,12 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
       setIsLoadingInitial(true)
       setAuditError(null)
       try {
-        const [auditsRes, articlesRes, keywordsRes, backlinksRes] = await Promise.all([
+        const [auditsRes, articlesRes, keywordsRes, backlinksRes, metricsRes] = await Promise.all([
           fetch(`/api/seo/audits?orgId=${encodeURIComponent(orgId)}`),
           fetch(`/api/seo/articles?orgId=${encodeURIComponent(orgId)}`),
           fetch(`/api/seo/keywords?orgId=${encodeURIComponent(orgId)}`),
           fetch(`/api/seo/backlinks?orgId=${encodeURIComponent(orgId)}`),
+          fetch(`/api/seo/domain-metrics?orgId=${encodeURIComponent(orgId)}`),
         ])
 
         if (cancelled) return
@@ -160,6 +169,15 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
         if (backlinksRes.ok) {
           const data = (await backlinksRes.json()) as { items?: SeoBacklinkOpportunityRecord[] }
           setBacklinkRuns(data.items ?? [])
+        }
+
+        if (metricsRes.ok) {
+          const data = (await metricsRes.json()) as {
+            metrics?: DomainMetricsResult | null
+            crawledStats?: { pagesCrawled: number; discoveredLinks: number }
+          }
+          setDomainMetrics(data.metrics ?? null)
+          if (data.crawledStats) setCrawledStats(data.crawledStats)
         }
       } catch (err) {
         if (!cancelled) {
@@ -252,6 +270,17 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
       }
 
       setAudits((prev) => [currentAudit, ...prev.filter((a) => a.id !== currentAudit.id)])
+      const mRes = await fetch(
+        `/api/seo/domain-metrics?orgId=${encodeURIComponent(orgId)}&siteUrl=${encodeURIComponent(currentAudit.seed_url)}`
+      )
+      if (mRes.ok) {
+        const mJson = (await mRes.json()) as {
+          metrics?: DomainMetricsResult | null
+          crawledStats?: { pagesCrawled: number; discoveredLinks: number }
+        }
+        setDomainMetrics(mJson.metrics ?? null)
+        if (mJson.crawledStats) setCrawledStats(mJson.crawledStats)
+      }
       confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } })
     } catch (err) {
       setAuditError(err instanceof Error ? err.message : 'SEO scan failed')
@@ -633,6 +662,92 @@ export const SeoIntelligence: React.FC<SeoIntelligenceProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Truthful Domain Overview (Traffic & Links) */}
+      {isLiveOrg && domainMetrics && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="clean-card p-4 bg-white space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+              <span>Organic Traffic (28d)</span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] text-slate-700">
+                {domainMetrics.organicTraffic.source === 'google_search_console'
+                  ? 'GSC Live'
+                  : domainMetrics.organicTraffic.source === 'mock'
+                    ? 'Mock Demo'
+                    : 'Not Connected'}
+              </span>
+            </div>
+            <div className="text-xl font-bold font-mono text-slate-900">
+              {domainMetrics.organicTraffic.clicks !== null
+                ? `${domainMetrics.organicTraffic.clicks.toLocaleString()} clicks`
+                : '—'}
+            </div>
+            <p className="text-[11px] text-slate-500">
+              {domainMetrics.organicTraffic.impressions !== null
+                ? `${domainMetrics.organicTraffic.impressions.toLocaleString()} impressions · Avg pos ${domainMetrics.organicTraffic.avgPosition ?? '—'}`
+                : domainMetrics.organicTraffic.note}
+            </p>
+          </div>
+
+          <div className="clean-card p-4 bg-white space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+              <span>Backlinks Total</span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] text-slate-700">
+                {domainMetrics.backlinks.connected ? 'Live' : 'Not Connected'}
+              </span>
+            </div>
+            <div className="text-xl font-bold font-mono text-slate-900">
+              {domainMetrics.backlinks.totalBacklinks !== null
+                ? domainMetrics.backlinks.totalBacklinks.toLocaleString()
+                : '—'}
+            </div>
+            <p className="text-[11px] text-slate-500">{domainMetrics.backlinks.note}</p>
+          </div>
+
+          <div className="clean-card p-4 bg-white space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+              <span>Crawled Site Links</span>
+              <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] text-emerald-700">
+                Real Crawl
+              </span>
+            </div>
+            <div className="text-xl font-bold font-mono text-slate-900">
+              {crawledStats.discoveredLinks.toLocaleString()}
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Unique internal URLs found across {crawledStats.pagesCrawled} crawled page(s)
+            </p>
+          </div>
+
+          <div className="clean-card p-4 bg-white space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+              <span>Global Rank (Tranco)</span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] text-slate-700">
+                {domainMetrics.globalPopularity.source === 'tranco'
+                  ? 'Tranco Live'
+                  : domainMetrics.globalPopularity.source === 'mock'
+                    ? 'Mock Demo'
+                    : 'Unavailable'}
+              </span>
+            </div>
+            <div className="text-xl font-bold font-mono text-slate-900">
+              {domainMetrics.globalPopularity.trancoRank !== null
+                ? `#${domainMetrics.globalPopularity.trancoRank.toLocaleString()}`
+                : domainMetrics.globalPopularity.inTop1M === false
+                  ? 'Outside Top 1M'
+                  : '—'}
+            </div>
+            <p className="text-[11px] text-slate-500">
+              {domainMetrics.cruxFieldTraffic.hasFieldData &&
+              domainMetrics.cruxFieldTraffic.formFactors.phone !== null
+                ? `CrUX Real Users: ${Math.round(domainMetrics.cruxFieldTraffic.formFactors.phone * 100)}% mobile · ${Math.round((domainMetrics.cruxFieldTraffic.formFactors.desktop ?? 0) * 100)}% desktop`
+                : domainMetrics.domainAuthority.pageRankDecimal !== null
+                  ? `OpenPageRank ${domainMetrics.domainAuthority.pageRankDecimal}/10`
+                  : 'Free worldwide domain popularity (no key needed)'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: AUDIT & HEALTH */}
       {activeTab === 'audit' && (
