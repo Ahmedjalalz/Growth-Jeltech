@@ -61,13 +61,13 @@ Goal: prove the module pattern end to end (this is the easiest module — use it
 
 ### Phase 3 — SEO Intelligence (Weeks 3–5)
 Goal: useful audit with zero external approvals needed.
-- [ ] P3-1 Safe crawler (SSRF-protected, robots.txt aware, max ~25 pages, time/size caps) running as chunked jobs.
-- [ ] P3-2 Deterministic checks: title/meta length, H1s, canonical, alt text, broken links, sitemap/robots, schema.org, mobile viewport, HTTPS.
-- [ ] P3-3 PageSpeed Insights API for Core Web Vitals (free API key).
-- [ ] P3-4 LLM report: takes the findings → prioritised plain-language fixes (impact/effort), validated JSON; stored per audit; history/compare.
-- [ ] P3-5 Article generator from content gaps; metadata + JSON-LD output; copy-ready head snippet. (Tier C: apply via WordPress REST / GitHub PR.)
-- [ ] P3-6 Keyword research: LLM-generated clusters + intent; label volumes "estimated" unless real data is connected. (Tier C: Search Console.)
-- [ ] P3-7 Backlink opportunity finder + outreach email drafts (no automated posting).
+- [x] P3-1 Safe crawler (SSRF-protected, robots.txt aware, max ~25 pages, time/size caps) running as chunked jobs.
+- [x] P3-2 Deterministic checks: title/meta length, H1s, canonical, alt text, broken links, sitemap/robots, schema.org, mobile viewport, HTTPS.
+- [x] P3-3 PageSpeed Insights API for Core Web Vitals (free API key).
+- [x] P3-4 LLM report: takes the findings → prioritised plain-language fixes (impact/effort), validated JSON; stored per audit; history/compare.
+- [x] P3-5 Article generator from content gaps; metadata + JSON-LD output; copy-ready head snippet. (Tier C: apply via WordPress REST / GitHub PR.)
+- [x] P3-6 Keyword research: LLM-generated clusters + intent; label volumes "estimated" unless real data is connected. (Tier C: Search Console.)
+- [x] P3-7 Backlink opportunity finder + outreach email drafts (no automated posting).
 - Done when: an audit of a real site returns a correct, readable report in under a couple of minutes.
 
 ### Phase 4 — Unified Leads Inbox (Weeks 5–7)
@@ -157,3 +157,10 @@ Goal: two more modules using the proven pattern.
 - 2026-12-04 — P2-4 — Upgraded Submissions Inbox with `new`/`contacted`/`won`/`lost` status workflow, filter pills, CSV export (`submissionsToCsv`), and unit/E2E tests.
 - 2026-12-04 — P2-5 — Added `0004_api_keys.sql`, `src/lib/api-keys/index.ts` (SHA-256 hashed keys, scopes, rate limit), `GET`/`POST /api/v1/forms/[id]/submissions`, and unit tests.
 - 2026-12-04 — P2-6 — Added `public/demo-external-embed.html` external site embed demo and E2E test verifying iframe mount & submission.
+- 2026-12-06 — P3-1 — Added `0005_seo_module.sql` (`seo_audits`, `seo_pages` + RLS), SSRF-safe `safeFetch`, `robots.txt` parser, `seo.crawl_chunk` chunked crawler, audit API routes, and unit/RLS tests.
+- 2026-12-06 — P3-2 — Added `0006_seo_checks.sql` (`seo_findings` + audit `score`/`checks_summary` + RLS), deterministic HTML/SEO checks in `src/modules/seo/checks.ts`, crawl completion hook, and unit/RLS tests.
+- 2026-12-06 — P3-3 — Added `0007_seo_pagespeed.sql` (`core_web_vitals` on `seo_audits`), `src/integrations/pagespeed/` (`RealPageSpeedProvider` + `MockPageSpeedProvider`), `runPageSpeedForAudit`, and unit tests.
+- 2026-12-06 — P3-4 — Added `0008_seo_report.sql` (`report_json`, `report_input_hash`, `report_generated_at`), versioned `seo.audit_report.v1` prompt, cached `generateSeoReportForAudit`, `compareSeoAudits`, report/compare API routes, and unit tests.
+- 2026-12-06 — P3-5 — Added `0009_seo_articles.sql` (`seo_articles` + RLS), `seo.article_generator.v1` prompt, safe JSON-LD & `<head>` snippet builder, `/api/seo/articles` routes, and unit/RLS tests.
+- 2026-12-06 — P3-6 — Added `0011_seo_keywords.sql` (`seo_keyword_research` + RLS), `seo.keyword_research.v1` prompt, cached `generateKeywordResearch` enforcing `(estimated)` volume labels, `/api/seo/keywords` routes, and unit/RLS tests.
+- 2026-12-06 — P3-7 — Added `0012_seo_backlinks.sql` (`seo_backlink_opportunities` + RLS), `seo.backlink_outreach.v1` prompt, cached `generateBacklinkOpportunities` (`manualOnly: true`, no auto-posting), `/api/seo/backlinks` routes, and unit/RLS tests.

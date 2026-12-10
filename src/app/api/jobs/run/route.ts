@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getServerEnv } from '../../../../lib/env'
 import { runJobBatch } from '../../../../lib/jobs'
+import '../../../../modules/seo/jobs'
 
 const requestBodySchema = z.object({
   limit: z.number().int().min(1).max(50).optional(),

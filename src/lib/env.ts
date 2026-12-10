@@ -24,6 +24,10 @@ const serverEnvSchema = z.object({
   WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
   PAGESPEED_API_KEY: z.string().min(1).optional(),
+  GOOGLE_GSC_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_GSC_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_GSC_REFRESH_TOKEN: z.string().min(1).optional(),
+  OPENPAGERANK_API_KEY: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(1).optional(),
 })
 
@@ -77,6 +81,10 @@ export function getServerEnv(): ServerEnv {
     WHATSAPP_ACCESS_TOKEN: emptyToUndefined(process.env.WHATSAPP_ACCESS_TOKEN),
     WHATSAPP_PHONE_NUMBER_ID: emptyToUndefined(process.env.WHATSAPP_PHONE_NUMBER_ID),
     PAGESPEED_API_KEY: emptyToUndefined(process.env.PAGESPEED_API_KEY),
+    GOOGLE_GSC_CLIENT_ID: emptyToUndefined(process.env.GOOGLE_GSC_CLIENT_ID),
+    GOOGLE_GSC_CLIENT_SECRET: emptyToUndefined(process.env.GOOGLE_GSC_CLIENT_SECRET),
+    GOOGLE_GSC_REFRESH_TOKEN: emptyToUndefined(process.env.GOOGLE_GSC_REFRESH_TOKEN),
+    OPENPAGERANK_API_KEY: emptyToUndefined(process.env.OPENPAGERANK_API_KEY),
     CRON_SECRET: emptyToUndefined(process.env.CRON_SECRET),
   })
 
