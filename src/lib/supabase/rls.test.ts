@@ -61,6 +61,22 @@ describe('RLS migration coverage (static)', () => {
       expect(sql).toMatch(new RegExp(`create policy\\s+"[^"]+"\\s+on\\s+public\\.${table}\\b`))
     }
   })
+
+  it('enables RLS and defines policies on all 4 inbox tables', () => {
+    const sqlPath = path.join(
+      process.cwd(),
+      'supabase',
+      'migrations',
+      '0013_inbox_module.sql'
+    )
+    const sql = fs.readFileSync(sqlPath, 'utf8').toLowerCase()
+
+    const inboxTables = ['channels', 'contacts', 'conversations', 'messages']
+    for (const table of inboxTables) {
+      expect(sql).toContain(`alter table public.${table} enable row level security;`)
+      expect(sql).toMatch(new RegExp(`create policy\\s+"[^"]+"\\s+on\\s+public\\.${table}\\b`))
+    }
+  })
 })
 
 describe.skipIf(!hasLiveSupabase)('RLS live tenant isolation (User A vs Org B)', () => {
@@ -71,6 +87,11 @@ describe.skipIf(!hasLiveSupabase)('RLS live tenant isolation (User A vs Org B)',
   let userBId = ''
   let orgAId = ''
   let orgBId = ''
+  let orgAChannelId = ''
+  let orgAContactId = ''
+  let orgBChannelId = ''
+  let orgBContactId = ''
+  let orgBConversationId = ''
 
   beforeAll(async () => {
     const url = process.env.SUPABASE_URL!
@@ -149,6 +170,84 @@ describe.skipIf(!hasLiveSupabase)('RLS live tenant isolation (User A vs Org B)',
       type: 'system.noop',
       status: 'queued',
     })
+
+    // Seed Org A channel + contact (used to verify cross-org link checks)
+    const { data: chA, error: chAErr } = await clientA
+      .from('channels')
+      .insert({
+        org_id: orgAId,
+        provider: 'whatsapp',
+        display_name: 'Org A WhatsApp',
+        external_account_id: `wa-a-${stamp}`,
+        is_mock: true,
+      })
+      .select('id')
+      .single()
+    if (chAErr || !chA) throw chAErr ?? new Error('Failed to seed Org A channel')
+    orgAChannelId = chA.id
+
+    const { data: ctA, error: ctAErr } = await clientA
+      .from('contacts')
+      .insert({
+        org_id: orgAId,
+        name: 'Org A Contact',
+        whatsapp_id: `ct-a-${stamp}`,
+      })
+      .select('id')
+      .single()
+    if (ctAErr || !ctA) throw ctAErr ?? new Error('Failed to seed Org A contact')
+    orgAContactId = ctA.id
+
+    // Seed Org B inbox rows
+    const { data: chB, error: chBErr } = await clientB
+      .from('channels')
+      .insert({
+        org_id: orgBId,
+        provider: 'whatsapp',
+        display_name: 'Org B WhatsApp',
+        external_account_id: `wa-b-${stamp}`,
+        is_mock: true,
+      })
+      .select('id')
+      .single()
+    if (chBErr || !chB) throw chBErr ?? new Error('Failed to seed Org B channel')
+    orgBChannelId = chB.id
+
+    const { data: ctB, error: ctBErr } = await clientB
+      .from('contacts')
+      .insert({
+        org_id: orgBId,
+        name: 'Org B Contact',
+        whatsapp_id: `ct-b-${stamp}`,
+      })
+      .select('id')
+      .single()
+    if (ctBErr || !ctB) throw ctBErr ?? new Error('Failed to seed Org B contact')
+    orgBContactId = ctB.id
+
+    const { data: convB, error: convBErr } = await clientB
+      .from('conversations')
+      .insert({
+        org_id: orgBId,
+        channel_id: orgBChannelId,
+        contact_id: orgBContactId,
+        provider: 'whatsapp',
+        status: 'open',
+      })
+      .select('id')
+      .single()
+    if (convBErr || !convB) throw convBErr ?? new Error('Failed to seed Org B conversation')
+    orgBConversationId = convB.id
+
+    const { error: msgBErr } = await clientB.from('messages').insert({
+      org_id: orgBId,
+      conversation_id: orgBConversationId,
+      channel_id: orgBChannelId,
+      direction: 'inbound',
+      sender_type: 'contact',
+      body: 'Private Org B message',
+    })
+    if (msgBErr) throw msgBErr
   }, 30_000)
 
   afterAll(async () => {
@@ -244,5 +343,85 @@ describe.skipIf(!hasLiveSupabase)('RLS live tenant isolation (User A vs Org B)',
       .eq('org_id', orgBId)
       .select('org_id')
     expect(deleteModB.data ?? []).toEqual([])
+  })
+
+  it('prevents User A from reading, writing, or cross-linking Org B inbox rows', async () => {
+    const chRes = await clientA.from('channels').select('id').eq('org_id', orgBId)
+    expect(chRes.data).toEqual([])
+
+    const ctRes = await clientA.from('contacts').select('id').eq('org_id', orgBId)
+    expect(ctRes.data).toEqual([])
+
+    const convRes = await clientA.from('conversations').select('id').eq('org_id', orgBId)
+    expect(convRes.data).toEqual([])
+
+    const msgRes = await clientA.from('messages').select('id').eq('org_id', orgBId)
+    expect(msgRes.data).toEqual([])
+
+    const insertChB = await clientA.from('channels').insert({
+      org_id: orgBId,
+      provider: 'instagram',
+      display_name: 'Hacked Channel',
+      external_account_id: 'evil-ig',
+    })
+    expect(insertChB.error).not.toBeNull()
+
+    const insertCtB = await clientA.from('contacts').insert({
+      org_id: orgBId,
+      name: 'Hacked Contact',
+    })
+    expect(insertCtB.error).not.toBeNull()
+
+    const insertConvB = await clientA.from('conversations').insert({
+      org_id: orgBId,
+      channel_id: orgBChannelId,
+      contact_id: orgBContactId,
+      provider: 'whatsapp',
+      status: 'open',
+    })
+    expect(insertConvB.error).not.toBeNull()
+
+    const insertMsgB = await clientA.from('messages').insert({
+      org_id: orgBId,
+      conversation_id: orgBConversationId,
+      channel_id: orgBChannelId,
+      direction: 'outbound',
+      sender_type: 'agent',
+      body: 'Cross-tenant spoof',
+    })
+    expect(insertMsgB.error).not.toBeNull()
+
+    const updateConvB = await clientA
+      .from('conversations')
+      .update({ status: 'archived' })
+      .eq('id', orgBConversationId)
+      .select('id')
+    expect(updateConvB.data ?? []).toEqual([])
+
+    const deleteChB = await clientA
+      .from('channels')
+      .delete()
+      .eq('id', orgBChannelId)
+      .select('id')
+    expect(deleteChB.data ?? []).toEqual([])
+
+    // Verify Org A cannot cross-link to Org B entities (single-column FKs need RLS WITH CHECK or composite FKs)
+    const crossLinkConv = await clientA.from('conversations').insert({
+      org_id: orgAId,
+      channel_id: orgAChannelId,
+      contact_id: orgBContactId,
+      provider: 'whatsapp',
+      status: 'open',
+    })
+    expect(crossLinkConv.error).not.toBeNull()
+
+    const crossLinkConvCh = await clientA.from('conversations').insert({
+      org_id: orgAId,
+      channel_id: orgBChannelId,
+      contact_id: orgAContactId,
+      provider: 'whatsapp',
+      status: 'open',
+    })
+    expect(crossLinkConvCh.error).not.toBeNull()
   })
 })

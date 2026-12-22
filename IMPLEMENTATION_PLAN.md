@@ -72,7 +72,7 @@ Goal: useful audit with zero external approvals needed.
 
 ### Phase 4 — Unified Leads Inbox (Weeks 5–7)
 Goal: one inbox, real messages.
-- [ ] P4-1 Tables: `channels`, `contacts`, `conversations`, `messages`. RLS; Supabase Realtime for live updates.
+- [x] P4-1 Tables: `channels`, `contacts`, `conversations`, `messages`. RLS; Supabase Realtime for live updates.
 - [ ] P4-2 `skill: meta-integration` adapter interface + mock provider (seeded conversations).
 - [ ] P4-3 WhatsApp Cloud API: webhook (verify token + signature), receive text/media, send reply, enforce the 24-hour window with template fallback.
 - [ ] P4-4 Inbox UI: conversation list, thread, assignment, status, lead tags, search.
@@ -164,3 +164,4 @@ Goal: two more modules using the proven pattern.
 - 2026-12-06 — P3-5 — Added `0009_seo_articles.sql` (`seo_articles` + RLS), `seo.article_generator.v1` prompt, safe JSON-LD & `<head>` snippet builder, `/api/seo/articles` routes, and unit/RLS tests.
 - 2026-12-06 — P3-6 — Added `0011_seo_keywords.sql` (`seo_keyword_research` + RLS), `seo.keyword_research.v1` prompt, cached `generateKeywordResearch` enforcing `(estimated)` volume labels, `/api/seo/keywords` routes, and unit/RLS tests.
 - 2026-12-06 — P3-7 — Added `0012_seo_backlinks.sql` (`seo_backlink_opportunities` + RLS), `seo.backlink_outreach.v1` prompt, cached `generateBacklinkOpportunities` (`manualOnly: true`, no auto-posting), `/api/seo/backlinks` routes, and unit/RLS tests.
+- 2026-12-22 — P4-1 — Aligned `0013_inbox_module.sql`, `src/modules/inbox/schema.ts` (`CHANNEL_PUBLIC_COLUMNS` excludes `access_token_encrypted`), and tests with live `lpxwaarncboswcfnlmpd` inbox tables; all 75 tests pass including live User A vs Org B RLS + cross-link checks.

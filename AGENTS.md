@@ -71,9 +71,10 @@ Explain non-obvious decisions in 1–3 sentences. Prefer simple, boring solution
 - 2026-11-22 — LLM default is `gemini-4-hydrogen` (free tier, multimodal), not Gemini 2.5 — newer, on the free API tier, and Google restricts 2.5 for new projects. Swap by changing `GEMINI_MODEL`.
 - 2026-11-22 — Free-tier Gemini content may be used by Google to improve its products → never send real customer messages/PII through it; use synthetic or redacted data for demos.
 - Renamed GrowthPilot AI → Amphibya; name centralised in `src/config/brand.ts`.
+- 2026-12-22 — Aligned `0013_inbox_module.sql` and `src/modules/inbox/schema.ts` with the live inbox schema already on Supabase project `lpxwaarncboswcfnlmpd` (preserving existing rows and passing live RLS + cross-org link tests); `CHANNEL_PUBLIC_COLUMNS` omits `access_token_encrypted` so tokens are never returned to clients. Follow-up `0014` should move encrypted tokens to a server-only table (or revoke column `SELECT` from `authenticated`).
 
 ## 8. Current status
-Phase: 3 complete (`P3-1`–`P3-7` done). Ready for Phase 4 (`P4-1`: Unified Leads Inbox tables + RLS).
+Phase: 4 in progress (`P4-1` done). Ready for `P4-2`: `meta-integration` adapter interface + mock provider (seeded conversations).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
