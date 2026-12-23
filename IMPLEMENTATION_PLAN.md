@@ -74,7 +74,7 @@ Goal: useful audit with zero external approvals needed.
 Goal: one inbox, real messages.
 - [x] P4-1 Tables: `channels`, `contacts`, `conversations`, `messages`. RLS; Supabase Realtime for live updates.
 - [x] P4-2 `skill: meta-integration` adapter interface + mock provider (seeded conversations).
-- [ ] P4-3 WhatsApp Cloud API: webhook (verify token + signature), receive text/media, send reply, enforce the 24-hour window with template fallback.
+- [x] P4-3 WhatsApp Cloud API: webhook (verify token + signature), receive text/media, send reply, enforce the 24-hour window with template fallback.
 - [ ] P4-4 Inbox UI: conversation list, thread, assignment, status, lead tags, search.
 - [ ] P4-5 Messenger + Instagram DMs via Page webhooks (Tier B).
 - [ ] P4-6 AI reply drafts + lead scoring (suggest only, human sends). (Tier B)
@@ -166,3 +166,4 @@ Goal: two more modules using the proven pattern.
 - 2026-12-06 — P3-7 — Added `0012_seo_backlinks.sql` (`seo_backlink_opportunities` + RLS), `seo.backlink_outreach.v1` prompt, cached `generateBacklinkOpportunities` (`manualOnly: true`, no auto-posting), `/api/seo/backlinks` routes, and unit/RLS tests.
 - 2026-12-22 — P4-1 — Aligned `0013_inbox_module.sql`, `src/modules/inbox/schema.ts` (`CHANNEL_PUBLIC_COLUMNS` excludes `access_token_encrypted`), and tests with live `lpxwaarncboswcfnlmpd` inbox tables; all 75 tests pass including live User A vs Org B RLS + cross-link checks.
 - 2026-12-22 — P4-2 — Added `src/integrations/meta/` (`MessagingProvider`, 24h window helper, `MockMessagingProvider` with seeded WA/IG/FB threads & templates, `RealMessagingProvider` pinned to `META_GRAPH_VERSION`) and unit tests in `src/modules/inbox/tests/meta-adapter.test.ts`.
+- 2026-12-23 — P4-3 — Added Meta webhook challenge + HMAC-SHA256 verification (`src/integrations/meta/webhook.ts`, `/api/webhooks/meta`), WhatsApp Cloud API send/media/webhook parsing in `real.ts`, idempotent `src/modules/inbox/service.ts` enforcing 24h window + template fallback, reply/template API routes, and unit tests.

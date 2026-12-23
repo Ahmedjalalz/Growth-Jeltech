@@ -6,6 +6,7 @@ import {
   type MessagingProvider,
   type MessageTemplate,
   type NormalizedInboundMessage,
+  type NormalizedMessageStatus,
   type SeededConversation,
   type SendMessageRequest,
   type SendMessageResult,
@@ -360,6 +361,37 @@ export class MockMessagingProvider implements MessagingProvider {
       mediaMimeType: event.mediaMimeType,
       sentAt: event.sentAt ?? fallbackSentAt,
       rawPayload: { mock: true, event },
+    }))
+  }
+
+  parseWebhookStatuses(payload: unknown): NormalizedMessageStatus[] {
+    const schema = z.object({
+      statuses: z.array(
+        z.object({
+          provider: z.enum(['whatsapp', 'instagram', 'messenger']),
+          channelExternalAccountId: z.string().min(1),
+          externalMessageId: z.string().min(1),
+          deliveryStatus: z.enum(['queued', 'sent', 'delivered', 'read', 'failed', 'received']),
+          recipientExternalId: z.string().optional(),
+          errorMessage: z.string().optional(),
+          timestamp: z.string().optional(),
+        })
+      ),
+    })
+
+    const parsed = schema.safeParse(payload)
+    if (!parsed.success) return []
+
+    const fallbackTs = this.nowFn().toISOString()
+    return parsed.data.statuses.map((item) => ({
+      provider: item.provider,
+      channelExternalAccountId: item.channelExternalAccountId,
+      externalMessageId: item.externalMessageId,
+      deliveryStatus: item.deliveryStatus,
+      recipientExternalId: item.recipientExternalId,
+      errorMessage: item.errorMessage,
+      timestamp: item.timestamp ?? fallbackTs,
+      rawPayload: { mock: true, status: item.deliveryStatus },
     }))
   }
 }

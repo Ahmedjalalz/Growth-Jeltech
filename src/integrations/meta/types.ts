@@ -83,7 +83,9 @@ export interface SendMessageRequest {
   body?: string
   mediaUrl?: string
   mediaMimeType?: string
+  mediaId?: string
   templateName?: string
+  templateLanguage?: string
   templateVariables?: string[]
   /** Required to enforce the 24-hour WhatsApp free-form reply window. */
   lastInboundAt?: string | null
@@ -109,8 +111,28 @@ export interface NormalizedInboundMessage {
   body?: string
   mediaUrl?: string
   mediaMimeType?: string
+  mediaId?: string
   sentAt: string
   rawPayload: Record<string, unknown>
+}
+
+export interface NormalizedMessageStatus {
+  provider: ChannelProvider
+  channelExternalAccountId: string
+  externalMessageId: string
+  deliveryStatus: MessageDeliveryStatus
+  recipientExternalId?: string
+  errorMessage?: string
+  timestamp: string
+  rawPayload: Record<string, unknown>
+}
+
+export interface WhatsAppMediaMetadata {
+  id: string
+  url: string
+  mimeType?: string
+  sha256?: string
+  fileSize?: number
 }
 
 export interface MessagingProvider {
@@ -121,6 +143,8 @@ export interface MessagingProvider {
   listTemplates(provider: ChannelProvider): Promise<MessageTemplate[]>
   sendMessage(input: SendMessageRequest): Promise<SendMessageResult>
   parseWebhookPayload(payload: unknown): NormalizedInboundMessage[]
+  parseWebhookStatuses?(payload: unknown): NormalizedMessageStatus[]
+  getMediaMetadata?(mediaId: string, phoneNumberId?: string): Promise<WhatsAppMediaMetadata>
 }
 
 export class MessagingWindowClosedError extends Error {

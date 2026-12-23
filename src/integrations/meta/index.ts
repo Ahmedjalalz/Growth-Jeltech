@@ -14,15 +14,23 @@ export {
   type MessagingProvider,
   type MessageTemplate,
   type NormalizedInboundMessage,
+  type NormalizedMessageStatus,
   type ProviderMode,
   type SeededContact,
   type SeededConversation,
   type SeededMessage,
   type SendMessageRequest,
   type SendMessageResult,
+  type WhatsAppMediaMetadata,
 } from './types'
 export { MockMessagingProvider } from './mock'
 export { RealMessagingProvider } from './real'
+export {
+  verifyMetaWebhookChallenge,
+  verifyMetaWebhookSignature,
+  type WebhookChallengeResult,
+  type WebhookSignatureResult,
+} from './webhook'
 
 /**
  * Returns the configured Meta messaging provider (`mock` or `dev_live`)

@@ -144,19 +144,19 @@ describe('meta messaging adapter', () => {
     expect(provider.parseWebhookPayload({ invalid: true })).toEqual([])
   })
 
-  it('rejects live provider calls honestly until P4-3 and P4-5 wire Meta docs', async () => {
+  it('keeps unimplemented live provider calls explicitly deferred to P4-5', async () => {
     const realProvider = new RealMessagingProvider({ graphVersion: 'v21.0' })
 
-    await expect(realProvider.listChannels()).rejects.toThrow(/P4-3.*P4-5/)
+    await expect(realProvider.listChannels()).rejects.toThrow(/P4-5/)
     await expect(
       realProvider.sendMessage({
-        provider: 'whatsapp',
+        provider: 'instagram',
         channelExternalAccountId: '123',
         externalRecipientId: '456',
         messageType: 'text',
         body: 'Hello',
       })
     ).rejects.toThrow(/v21\.0/)
-    expect(() => realProvider.parseWebhookPayload({})).toThrow(/not wired yet/)
+    expect(realProvider.parseWebhookPayload({})).toEqual([])
   })
 })
