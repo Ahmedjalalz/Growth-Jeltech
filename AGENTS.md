@@ -74,7 +74,7 @@ Explain non-obvious decisions in 1–3 sentences. Prefer simple, boring solution
 - 2026-12-22 — Aligned `0013_inbox_module.sql` and `src/modules/inbox/schema.ts` with the live inbox schema already on Supabase project `lpxwaarncboswcfnlmpd` (preserving existing rows and passing live RLS + cross-org link tests); `CHANNEL_PUBLIC_COLUMNS` omits `access_token_encrypted` so tokens are never returned to clients. Follow-up `0014` should move encrypted tokens to a server-only table (or revoke column `SELECT` from `authenticated`).
 
 ## 8. Current status
-Phase: 4 in progress (`P4-1` done). Ready for `P4-2`: `meta-integration` adapter interface + mock provider (seeded conversations).
+Phase: 4 in progress (`P4-1`–`P4-2` done). Ready for `P4-3`: WhatsApp Cloud API webhook, receive/send, and 24h window + template fallback.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
