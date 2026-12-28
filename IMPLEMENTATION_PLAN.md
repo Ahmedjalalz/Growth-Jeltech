@@ -75,7 +75,7 @@ Goal: one inbox, real messages.
 - [x] P4-1 Tables: `channels`, `contacts`, `conversations`, `messages`. RLS; Supabase Realtime for live updates.
 - [x] P4-2 `skill: meta-integration` adapter interface + mock provider (seeded conversations).
 - [x] P4-3 WhatsApp Cloud API: webhook (verify token + signature), receive text/media, send reply, enforce the 24-hour window with template fallback.
-- [ ] P4-4 Inbox UI: conversation list, thread, assignment, status, lead tags, search.
+- [x] P4-4 Inbox UI: conversation list, thread, assignment, status, lead tags, search.
 - [ ] P4-5 Messenger + Instagram DMs via Page webhooks (Tier B).
 - [ ] P4-6 AI reply drafts + lead scoring (suggest only, human sends). (Tier B)
 - [ ] P4-7 Link inbox contacts to form submissions/bookings (same person, one timeline).
@@ -167,3 +167,4 @@ Goal: two more modules using the proven pattern.
 - 2026-12-22 — P4-1 — Aligned `0013_inbox_module.sql`, `src/modules/inbox/schema.ts` (`CHANNEL_PUBLIC_COLUMNS` excludes `access_token_encrypted`), and tests with live `lpxwaarncboswcfnlmpd` inbox tables; all 75 tests pass including live User A vs Org B RLS + cross-link checks.
 - 2026-12-22 — P4-2 — Added `src/integrations/meta/` (`MessagingProvider`, 24h window helper, `MockMessagingProvider` with seeded WA/IG/FB threads & templates, `RealMessagingProvider` pinned to `META_GRAPH_VERSION`) and unit tests in `src/modules/inbox/tests/meta-adapter.test.ts`.
 - 2026-12-23 — P4-3 — Added Meta webhook challenge + HMAC-SHA256 verification (`src/integrations/meta/webhook.ts`, `/api/webhooks/meta`), WhatsApp Cloud API send/media/webhook parsing in `real.ts`, idempotent `src/modules/inbox/service.ts` enforcing 24h window + template fallback, reply/template API routes, and unit tests.
+- 2026-12-28 — P4-4 — Built `InboxWorkspace` UI (`src/modules/inbox/ui/InboxWorkspace.tsx`) with search, channel/status/assignee filters, lead tags, Realtime sync, dev-mode notice, and WhatsApp 24h template fallback; added `/api/inbox/conversations`, `/api/inbox/conversations/[id]`, `/api/inbox/seed`, unit tests, and Playwright E2E (`e2e/inbox.spec.ts`).

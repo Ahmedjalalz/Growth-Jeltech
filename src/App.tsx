@@ -73,6 +73,7 @@ export const App: React.FC = () => {
 
   // Navigation
   const [currentTab, setCurrentTab] = useState<NavTabId>('overview')
+  const [liveUnreadLeadCount, setLiveUnreadLeadCount] = useState<number | null>(null)
 
   // Autopilot Mode
   const [autopilotEnabled, setAutopilotEnabled] = useState(true)
@@ -230,7 +231,8 @@ export const App: React.FC = () => {
     }
   }
 
-  const unreadLeadCount = leads.filter((l) => l.unread || l.status === 'Needs Reply').length
+  const unreadLeadCount =
+    liveUnreadLeadCount ?? leads.filter((l) => l.unread || l.status === 'Needs Reply').length
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-slate-900 selection:text-white">
@@ -295,8 +297,11 @@ export const App: React.FC = () => {
 
           {currentTab === 'leads' && (
             <UnifiedLeadsInbox
+              currentProfile={currentProfile}
+              userEmail={userEmail}
               leads={leads}
               onUpdateLeads={setLeads}
+              onUnreadCountChange={setLiveUnreadLeadCount}
             />
           )}
 

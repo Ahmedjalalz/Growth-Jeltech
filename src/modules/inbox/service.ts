@@ -10,10 +10,14 @@ import {
   CHANNEL_PUBLIC_COLUMNS,
   type Channel,
   type ChannelProvider,
+  type Contact,
   type Conversation,
+  type ConversationStatus,
   type Message,
   type MessageDeliveryStatus,
   MESSAGE_TYPES,
+  updateConversationInputSchema,
+  type UpdateConversationInput,
 } from './schema'
 
 const DELIVERY_RANK: Record<MessageDeliveryStatus, number> = {
@@ -547,4 +551,491 @@ export async function listApprovedTemplates(
   channelProvider: ChannelProvider
 ): Promise<MessageTemplate[]> {
   return provider.listTemplates(channelProvider)
+}
+
+export interface ConversationListFilters {
+  provider?: ChannelProvider
+  status?: ConversationStatus
+  assignedTo?: string | 'unassigned'
+  tag?: string
+  search?: string
+}
+
+export interface InboxConversationSummary {
+  conversation: Conversation
+  contact: Contact
+  channel: Channel
+}
+
+export interface InboxThread {
+  conversation: Conversation
+  contact: Contact
+  channel: Channel
+  messages: Message[]
+}
+
+export interface OrgMemberOption {
+  userId: string
+  role: 'owner' | 'admin' | 'member'
+}
+
+export interface SeedInboxSummary {
+  channelsCreated: number
+  contactsCreated: number
+  conversationsCreated: number
+  messagesCreated: number
+}
+
+const CONVERSATION_COLUMNS =
+  'id, org_id, channel_id, contact_id, provider, status, assigned_to, unread_count, tags, last_message_snippet, last_message_at, last_inbound_at, ai_draft_reply, metadata, created_at, updated_at' as const
+const CONTACT_COLUMNS =
+  'id, org_id, name, email, phone, whatsapp_id, instagram_id, messenger_id, handle, tags, lead_score, metadata, created_at, updated_at' as const
+const MESSAGE_COLUMNS =
+  'id, org_id, conversation_id, channel_id, direction, sender_type, sender_user_id, external_message_id, message_type, body, media_url, media_mime_type, template_name, delivery_status, error_message, raw_payload, sent_at, created_at, updated_at' as const
+
+export function normalizeTags(tags: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of tags) {
+    const clean = raw.trim().slice(0, 50)
+    if (!clean) continue
+    const key = clean.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(clean)
+    if (result.length >= 25) break
+  }
+  return result
+}
+
+function matchesSearch(item: InboxConversationSummary, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+
+  const haystack = [
+    item.contact.name,
+    item.contact.email,
+    item.contact.phone,
+    item.contact.handle,
+    item.contact.whatsapp_id,
+    item.contact.instagram_id,
+    item.contact.messenger_id,
+    item.conversation.last_message_snippet,
+    item.channel.display_name,
+    ...item.conversation.tags,
+    ...item.contact.tags,
+  ]
+    .filter((v): v is string => typeof v === 'string' && v.length > 0)
+    .join(' ')
+    .toLowerCase()
+
+  return haystack.includes(q)
+}
+
+/**
+ * Lists org conversations joined with contact and non-secret channel metadata.
+ * Explicit queries ensure `channels.access_token_encrypted` is never selected.
+ */
+export async function listInboxConversations(
+  supabase: SupabaseClient,
+  orgId: string,
+  filters: ConversationListFilters = {}
+): Promise<InboxConversationSummary[]> {
+  let query = supabase
+    .from('conversations')
+    .select(CONVERSATION_COLUMNS)
+    .eq('org_id', orgId)
+    .order('last_message_at', { ascending: false, nullsFirst: false })
+
+  if (filters.provider) {
+    query = query.eq('provider', filters.provider)
+  }
+  if (filters.status) {
+    query = query.eq('status', filters.status)
+  }
+  if (filters.assignedTo && filters.assignedTo !== 'unassigned') {
+    query = query.eq('assigned_to', filters.assignedTo)
+  }
+
+  const { data: convRows, error: convErr } = await query
+  if (convErr) throw new Error(`Failed to list conversations: ${convErr.message}`)
+
+  let conversations = (convRows ?? []) as Conversation[]
+  if (filters.assignedTo === 'unassigned') {
+    conversations = conversations.filter((c) => !c.assigned_to)
+  }
+  if (conversations.length === 0) return []
+
+  const contactIds = Array.from(new Set(conversations.map((c) => c.contact_id)))
+  const channelIds = Array.from(new Set(conversations.map((c) => c.channel_id)))
+
+  const [{ data: contactRows, error: ctErr }, { data: channelRows, error: chErr }] =
+    await Promise.all([
+      supabase.from('contacts').select(CONTACT_COLUMNS).eq('org_id', orgId).in('id', contactIds),
+      supabase
+        .from('channels')
+        .select(CHANNEL_PUBLIC_COLUMNS)
+        .eq('org_id', orgId)
+        .in('id', channelIds),
+    ])
+
+  if (ctErr) throw new Error(`Failed to load contacts: ${ctErr.message}`)
+  if (chErr) throw new Error(`Failed to load channels: ${chErr.message}`)
+
+  const contactMap = new Map<string, Contact>()
+  for (const ct of (contactRows ?? []) as Contact[]) {
+    contactMap.set(ct.id, ct)
+  }
+
+  const channelMap = new Map<string, Channel>()
+  for (const ch of (channelRows ?? []) as Channel[]) {
+    channelMap.set(ch.id, ch)
+  }
+
+  const tagFilter = filters.tag?.trim().toLowerCase()
+  const searchQuery = filters.search ?? ''
+
+  const summaries: InboxConversationSummary[] = []
+  for (const conversation of conversations) {
+    const contact = contactMap.get(conversation.contact_id)
+    const channel = channelMap.get(conversation.channel_id)
+    if (!contact || !channel) continue
+
+    const item: InboxConversationSummary = { conversation, contact, channel }
+    if (tagFilter) {
+      const hasTag = [...conversation.tags, ...contact.tags].some(
+        (t) => t.toLowerCase() === tagFilter
+      )
+      if (!hasTag) continue
+    }
+    if (!matchesSearch(item, searchQuery)) continue
+
+    summaries.push(item)
+  }
+
+  return summaries
+}
+
+/**
+ * Loads a single org conversation thread with contact, non-secret channel metadata, and messages.
+ */
+export async function getConversationThread(
+  supabase: SupabaseClient,
+  orgId: string,
+  conversationId: string
+): Promise<InboxThread | null> {
+  const { data: convData, error: convErr } = await supabase
+    .from('conversations')
+    .select(CONVERSATION_COLUMNS)
+    .eq('id', conversationId)
+    .eq('org_id', orgId)
+    .maybeSingle()
+
+  if (convErr) throw new Error(`Failed to load conversation: ${convErr.message}`)
+  if (!convData) return null
+  const conversation = convData as Conversation
+
+  const [
+    { data: contactData, error: ctErr },
+    { data: channelData, error: chErr },
+    { data: messageRows, error: msgErr },
+  ] = await Promise.all([
+    supabase
+      .from('contacts')
+      .select(CONTACT_COLUMNS)
+      .eq('id', conversation.contact_id)
+      .eq('org_id', orgId)
+      .maybeSingle(),
+    supabase
+      .from('channels')
+      .select(CHANNEL_PUBLIC_COLUMNS)
+      .eq('id', conversation.channel_id)
+      .eq('org_id', orgId)
+      .maybeSingle(),
+    supabase
+      .from('messages')
+      .select(MESSAGE_COLUMNS)
+      .eq('conversation_id', conversation.id)
+      .eq('org_id', orgId)
+      .order('sent_at', { ascending: true }),
+  ])
+
+  if (ctErr) throw new Error(`Failed to load contact: ${ctErr.message}`)
+  if (chErr) throw new Error(`Failed to load channel: ${chErr.message}`)
+  if (msgErr) throw new Error(`Failed to load messages: ${msgErr.message}`)
+  if (!contactData || !channelData) return null
+
+  return {
+    conversation,
+    contact: contactData as Contact,
+    channel: channelData as Channel,
+    messages: (messageRows ?? []) as Message[],
+  }
+}
+
+/**
+ * Updates conversation status, assignment, unread count, or tags within an org.
+ */
+export async function updateConversationMeta(
+  supabase: SupabaseClient,
+  orgId: string,
+  conversationId: string,
+  input: UpdateConversationInput
+): Promise<Conversation> {
+  const parsed = updateConversationInputSchema.parse(input)
+  const patch: Record<string, unknown> = {}
+
+  if (parsed.status !== undefined) patch.status = parsed.status
+  if (parsed.assigned_to !== undefined) patch.assigned_to = parsed.assigned_to
+  if (parsed.unread_count !== undefined) patch.unread_count = parsed.unread_count
+  if (parsed.tags !== undefined) patch.tags = normalizeTags(parsed.tags)
+  if (parsed.ai_draft_reply !== undefined) patch.ai_draft_reply = parsed.ai_draft_reply
+
+  if (Object.keys(patch).length === 0) {
+    throw new InboxValidationError('No conversation fields provided to update.')
+  }
+
+  const { data, error } = await supabase
+    .from('conversations')
+    .update(patch)
+    .eq('id', conversationId)
+    .eq('org_id', orgId)
+    .select(CONVERSATION_COLUMNS)
+    .maybeSingle()
+
+  if (error) throw new Error(`Failed to update conversation: ${error.message}`)
+  if (!data) throw new InboxNotFoundError('Conversation not found.')
+  return data as Conversation
+}
+
+/**
+ * Replaces normalized lead tags on an org contact.
+ */
+export async function updateContactTags(
+  supabase: SupabaseClient,
+  orgId: string,
+  contactId: string,
+  tags: string[]
+): Promise<Contact> {
+  const normalized = normalizeTags(tags)
+  const { data, error } = await supabase
+    .from('contacts')
+    .update({ tags: normalized })
+    .eq('id', contactId)
+    .eq('org_id', orgId)
+    .select(CONTACT_COLUMNS)
+    .maybeSingle()
+
+  if (error) throw new Error(`Failed to update contact tags: ${error.message}`)
+  if (!data) throw new InboxNotFoundError('Contact not found.')
+  return data as Contact
+}
+
+/**
+ * Lists org member IDs and roles for the conversation assignment dropdown.
+ */
+export async function listOrgMembersForAssignment(
+  supabase: SupabaseClient,
+  orgId: string
+): Promise<OrgMemberOption[]> {
+  const { data, error } = await supabase
+    .from('org_members')
+    .select('user_id, role')
+    .eq('org_id', orgId)
+
+  if (error) throw new Error(`Failed to load organization members: ${error.message}`)
+  return ((data ?? []) as Array<{ user_id: string; role: 'owner' | 'admin' | 'member' }>).map(
+    (row) => ({
+      userId: row.user_id,
+      role: row.role,
+    })
+  )
+}
+
+/**
+ * Idempotently seeds synthetic mock inbox channels, contacts, conversations, and messages
+ * into an authenticated org when running in mock mode.
+ */
+export async function seedMockInboxForOrg(
+  supabase: SupabaseClient,
+  orgId: string,
+  provider: MessagingProvider,
+  now: Date = new Date()
+): Promise<SeedInboxSummary> {
+  if (provider.mode !== 'mock') {
+    throw new InboxValidationError('Demo inbox seeding is only available when mock providers are active.')
+  }
+
+  const summary: SeedInboxSummary = {
+    channelsCreated: 0,
+    contactsCreated: 0,
+    conversationsCreated: 0,
+    messagesCreated: 0,
+  }
+
+  const channelIdByExt = new Map<string, string>()
+  const descriptors = await provider.listChannels()
+
+  for (const ch of descriptors) {
+    const { data: existing, error: selErr } = await supabase
+      .from('channels')
+      .select('id')
+      .eq('org_id', orgId)
+      .eq('provider', ch.provider)
+      .eq('external_account_id', ch.externalAccountId)
+      .maybeSingle()
+
+    if (selErr) throw new Error(`Failed to check channel: ${selErr.message}`)
+    if (existing?.id) {
+      channelIdByExt.set(ch.externalAccountId, existing.id as string)
+      continue
+    }
+
+    const { data: created, error: insErr } = await supabase
+      .from('channels')
+      .insert({
+        org_id: orgId,
+        provider: ch.provider,
+        display_name: ch.displayName,
+        external_account_id: ch.externalAccountId,
+        phone_or_handle: ch.phoneOrHandle,
+        status: ch.status,
+        is_mock: true,
+        config: ch.config,
+      })
+      .select('id')
+      .single()
+
+    if (insErr || !created?.id) {
+      throw new Error(`Failed to seed channel: ${insErr?.message ?? 'unknown error'}`)
+    }
+    channelIdByExt.set(ch.externalAccountId, created.id as string)
+    summary.channelsCreated += 1
+  }
+
+  const seeded = await provider.listSeededConversations(now)
+  for (const item of seeded) {
+    const channelId = channelIdByExt.get(item.channelExternalAccountId)
+    if (!channelId) continue
+
+    const extLookupCol = item.contact.whatsappId
+      ? 'whatsapp_id'
+      : item.contact.instagramId
+        ? 'instagram_id'
+        : 'messenger_id'
+    const extLookupVal =
+      item.contact.whatsappId ?? item.contact.instagramId ?? item.contact.messengerId ?? ''
+
+    let contactId = ''
+    if (extLookupVal) {
+      const { data: existingCt } = await supabase
+        .from('contacts')
+        .select('id')
+        .eq('org_id', orgId)
+        .eq(extLookupCol, extLookupVal)
+        .maybeSingle()
+      if (existingCt?.id) {
+        contactId = existingCt.id as string
+      }
+    }
+
+    if (!contactId) {
+      const { data: createdCt, error: ctErr } = await supabase
+        .from('contacts')
+        .insert({
+          org_id: orgId,
+          name: item.contact.name,
+          email: item.contact.email ?? null,
+          phone: item.contact.phone ?? null,
+          whatsapp_id: item.contact.whatsappId ?? null,
+          instagram_id: item.contact.instagramId ?? null,
+          messenger_id: item.contact.messengerId ?? null,
+          handle: item.contact.handle ?? null,
+          tags: item.contact.tags,
+          lead_score: item.contact.leadScore,
+          metadata: item.contact.metadata,
+        })
+        .select('id')
+        .single()
+
+      if (ctErr || !createdCt?.id) {
+        throw new Error(`Failed to seed contact: ${ctErr?.message ?? 'unknown error'}`)
+      }
+      contactId = createdCt.id as string
+      summary.contactsCreated += 1
+    }
+
+    let conversationId = ''
+    const { data: existingConv } = await supabase
+      .from('conversations')
+      .select('id')
+      .eq('org_id', orgId)
+      .eq('channel_id', channelId)
+      .eq('contact_id', contactId)
+      .maybeSingle()
+
+    if (existingConv?.id) {
+      conversationId = existingConv.id as string
+    } else {
+      const { data: createdConv, error: convErr } = await supabase
+        .from('conversations')
+        .insert({
+          org_id: orgId,
+          channel_id: channelId,
+          contact_id: contactId,
+          provider: item.provider,
+          status: item.status,
+          unread_count: item.unreadCount,
+          tags: item.tags,
+          last_message_snippet: item.lastMessageSnippet,
+          last_message_at: item.lastMessageAt,
+          last_inbound_at: item.lastInboundAt,
+          ai_draft_reply: item.aiDraftReply ?? null,
+          metadata: item.metadata,
+        })
+        .select('id')
+        .single()
+
+      if (convErr || !createdConv?.id) {
+        throw new Error(`Failed to seed conversation: ${convErr?.message ?? 'unknown error'}`)
+      }
+      conversationId = createdConv.id as string
+      summary.conversationsCreated += 1
+    }
+
+    for (const msg of item.messages) {
+      const { data: existingMsg } = await supabase
+        .from('messages')
+        .select('id')
+        .eq('org_id', orgId)
+        .eq('external_message_id', msg.externalMessageId)
+        .maybeSingle()
+
+      if (existingMsg?.id) continue
+
+      const { error: msgErr } = await supabase.from('messages').insert({
+        org_id: orgId,
+        conversation_id: conversationId,
+        channel_id: channelId,
+        direction: msg.direction,
+        sender_type: msg.senderType,
+        external_message_id: msg.externalMessageId,
+        message_type: msg.messageType,
+        body: msg.body ?? null,
+        media_url: msg.mediaUrl ?? null,
+        media_mime_type: msg.mediaMimeType ?? null,
+        template_name: msg.templateName ?? null,
+        delivery_status: msg.deliveryStatus,
+        raw_payload: msg.rawPayload,
+        sent_at: msg.sentAt,
+      })
+
+      if (msgErr && !isUniqueViolation(msgErr)) {
+        throw new Error(`Failed to seed message: ${msgErr.message}`)
+      }
+      if (!msgErr) summary.messagesCreated += 1
+    }
+  }
+
+  return summary
 }
