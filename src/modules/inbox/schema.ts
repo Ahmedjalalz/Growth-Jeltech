@@ -167,6 +167,15 @@ export const createMessageInputSchema = z.object({
   sent_at: z.string().optional(),
 })
 
+export const aiReplyDraftOutputSchema = z.object({
+  draftReply: z.string().trim().min(1).max(1200),
+  leadScore: z.number().int().min(0).max(100),
+  scoreTier: z.enum(['hot', 'warm', 'cold']),
+  rationale: z.string().trim().min(1).max(300),
+  suggestedTags: z.array(z.string().trim().min(1).max(40)).max(5),
+  isEstimated: z.literal(true),
+})
+
 export type ChannelProvider = (typeof CHANNEL_PROVIDERS)[number]
 export type ChannelStatus = (typeof CHANNEL_STATUSES)[number]
 export type ConversationStatus = (typeof CONVERSATION_STATUSES)[number]
@@ -184,3 +193,4 @@ export type CreateConversationInput = z.infer<typeof createConversationInputSche
 export type UpdateConversationInput = z.infer<typeof updateConversationInputSchema>
 export type Message = z.infer<typeof messageSchema>
 export type CreateMessageInput = z.infer<typeof createMessageInputSchema>
+export type AiReplyDraftOutput = z.infer<typeof aiReplyDraftOutputSchema>

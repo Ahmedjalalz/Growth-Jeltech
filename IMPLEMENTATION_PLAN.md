@@ -77,7 +77,7 @@ Goal: one inbox, real messages.
 - [x] P4-3 WhatsApp Cloud API: webhook (verify token + signature), receive text/media, send reply, enforce the 24-hour window with template fallback.
 - [x] P4-4 Inbox UI: conversation list, thread, assignment, status, lead tags, search.
 - [x] P4-5 Messenger + Instagram DMs via Page webhooks (Tier B).
-- [ ] P4-6 AI reply drafts + lead scoring (suggest only, human sends). (Tier B)
+- [x] P4-6 AI reply drafts + lead scoring (suggest only, human sends). (Tier B)
 - [ ] P4-7 Link inbox contacts to form submissions/bookings (same person, one timeline).
 - Done when: a real WhatsApp message to the test number appears live and a reply is delivered.
 
@@ -169,3 +169,4 @@ Goal: two more modules using the proven pattern.
 - 2026-12-23 — P4-3 — Added Meta webhook challenge + HMAC-SHA256 verification (`src/integrations/meta/webhook.ts`, `/api/webhooks/meta`), WhatsApp Cloud API send/media/webhook parsing in `real.ts`, idempotent `src/modules/inbox/service.ts` enforcing 24h window + template fallback, reply/template API routes, and unit tests.
 - 2026-12-28 — P4-4 — Built `InboxWorkspace` UI (`src/modules/inbox/ui/InboxWorkspace.tsx`) with search, channel/status/assignee filters, lead tags, Realtime sync, dev-mode notice, and WhatsApp 24h template fallback; added `/api/inbox/conversations`, `/api/inbox/conversations/[id]`, `/api/inbox/seed`, unit tests, and Playwright E2E (`e2e/inbox.spec.ts`).
 - 2026-12-30 — P4-5 — Added Messenger & Instagram Send API (`META_PAGE_ACCESS_TOKEN`, `META_PAGE_ID` via `Authorization: Bearer`), Page/IG webhook parsing with `is_echo` skip & `delivery.mids` receipts, `processMetaWebhookEvents` with provider-specific contact IDs, updated `/api/webhooks/meta`, and added `page-messaging.test.ts`.
+- 2026-12-30 — P4-6 — Added suggest-only AI reply drafts & estimated lead scoring (`src/modules/inbox/prompts.ts` `inbox.reply_draft_and_score.v1` with PII redaction + `<untrusted_conversation>` delimiters, cached `generateConversationAiAssist` via `generateStructured`, `POST /api/inbox/conversations/[id]/draft`, InboxWorkspace UI with human-send guardrail, unit & E2E tests).

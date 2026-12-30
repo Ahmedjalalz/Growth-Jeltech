@@ -30,8 +30,14 @@ test('unified inbox supports search, filters, assignment, status, tags, and 24h 
   await page.getByLabel('Remove tag vip-client').click()
   await expect(page.getByLabel('Remove tag vip-client')).toHaveCount(0)
 
-  // Send a free-form reply on open thread
+  // Suggest-only AI draft & estimated lead score (does not auto-send)
+  await page.getByRole('button', { name: /AI Draft & Score/i }).click()
+  await expect(page.getByText(/\(est\.\)/i).first()).toBeVisible()
+  await page.getByRole('button', { name: /^Use Draft$/i }).click()
   const replyInput = page.getByPlaceholder(/Reply to/i)
+  await expect(replyInput).not.toHaveValue('')
+
+  // Send a free-form reply on open thread (human explicitly clicks Send)
   await replyInput.fill('Yes, we have availability this weekend!')
   await page.getByRole('button', { name: /^Send$/i }).click()
   await expect(

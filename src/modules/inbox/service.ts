@@ -1,12 +1,24 @@
+import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import { generateStructured, type AiProvider } from '../../lib/ai'
 import {
   assertMessagingWindow,
+  isWithinMessagingWindow,
   type MessagingProvider,
   type MessageTemplate,
   type SendMessageResult,
 } from '../../integrations/meta'
 import {
+  buildMockReplyDraftAndScore,
+  buildReplyDraftAndScorePrompt,
+  INBOX_REPLY_ASSIST_PROMPT_ID,
+  INBOX_REPLY_ASSIST_SYSTEM_INSTRUCTION,
+  redactPii,
+} from './prompts'
+import {
+  aiReplyDraftOutputSchema,
+  type AiReplyDraftOutput,
   CHANNEL_PUBLIC_COLUMNS,
   type Channel,
   type ChannelProvider,
@@ -411,6 +423,149 @@ export async function processMetaWebhookEvents(
   }
 
   return summary
+}
+
+export interface ConversationAiAssistOptions {
+  force?: boolean
+  aiProvider?: AiProvider
+}
+
+export interface ConversationAiAssistResult {
+  draft: AiReplyDraftOutput
+  cached: boolean
+  conversation: Conversation
+  contact: Contact
+}
+
+const cachedAiAssistSchema = z.object({
+  inputHash: z.string(),
+  draft: aiReplyDraftOutputSchema,
+  generatedAt: z.string(),
+})
+
+function computeAssistInputHash(input: {
+  provider: ChannelProvider
+  windowOpen: boolean
+  existingTags: string[]
+  messages: Array<{ direction: string; body: string | null; messageType: string; sentAt: string }>
+}): string {
+  const normalized = {
+    promptId: INBOX_REPLY_ASSIST_PROMPT_ID,
+    provider: input.provider,
+    windowOpen: input.windowOpen,
+    existingTags: [...input.existingTags].sort(),
+    messages: input.messages.slice(-12).map((m) => ({
+      direction: m.direction,
+      type: m.messageType,
+      text: redactPii(m.body?.trim() ?? ''),
+      sentAt: m.sentAt,
+    })),
+  }
+  return createHash('sha256').update(JSON.stringify(normalized)).digest('hex')
+}
+
+/**
+ * Generates a suggest-only AI reply draft and estimated lead score for a conversation.
+ * Redacts PII before calling `generateStructured`, caches by input hash in `conversations.metadata`,
+ * and NEVER sends or inserts an outbound message.
+ */
+export async function generateConversationAiAssist(
+  supabase: SupabaseClient,
+  orgId: string,
+  conversationId: string,
+  options: ConversationAiAssistOptions = {}
+): Promise<ConversationAiAssistResult> {
+  const thread = await getConversationThread(supabase, orgId, conversationId)
+  if (!thread) throw new InboxNotFoundError('Conversation not found.')
+
+  const windowOpen =
+    thread.conversation.provider !== 'whatsapp' ||
+    isWithinMessagingWindow(thread.conversation.last_inbound_at)
+
+  const promptInput = {
+    provider: thread.conversation.provider,
+    windowOpen,
+    existingTags: normalizeTags([...thread.contact.tags, ...thread.conversation.tags]),
+    messages: thread.messages.map((m) => ({
+      direction: m.direction,
+      body: m.body,
+      messageType: m.message_type,
+      sentAt: m.sent_at,
+    })),
+  }
+
+  const inputHash = computeAssistInputHash(promptInput)
+  const existingMeta =
+    thread.conversation.metadata && typeof thread.conversation.metadata === 'object'
+      ? (thread.conversation.metadata as Record<string, unknown>)
+      : {}
+
+  if (!options.force && existingMeta.ai_assist) {
+    const cachedParsed = cachedAiAssistSchema.safeParse(existingMeta.ai_assist)
+    if (cachedParsed.success && cachedParsed.data.inputHash === inputHash) {
+      return {
+        draft: cachedParsed.data.draft,
+        cached: true,
+        conversation: thread.conversation,
+        contact: thread.contact,
+      }
+    }
+  }
+
+  const prompt = buildReplyDraftAndScorePrompt(promptInput)
+  const mockResponse = buildMockReplyDraftAndScore(promptInput)
+
+  const draft = await generateStructured(aiReplyDraftOutputSchema, prompt, {
+    orgId,
+    promptId: INBOX_REPLY_ASSIST_PROMPT_ID,
+    systemInstruction: INBOX_REPLY_ASSIST_SYSTEM_INSTRUCTION,
+    mockResponse,
+    provider: options.aiProvider,
+  })
+
+  const generatedAt = new Date().toISOString()
+  const nextMetadata: Record<string, unknown> = {
+    ...existingMeta,
+    ai_assist: {
+      inputHash,
+      draft,
+      generatedAt,
+    },
+  }
+
+  const { data: updatedConv, error: convErr } = await supabase
+    .from('conversations')
+    .update({
+      ai_draft_reply: draft.draftReply,
+      metadata: nextMetadata,
+    })
+    .eq('id', conversationId)
+    .eq('org_id', orgId)
+    .select(CONVERSATION_COLUMNS)
+    .single()
+
+  if (convErr || !updatedConv) {
+    throw new Error(`Failed to save AI draft reply: ${convErr?.message ?? 'missing'}`)
+  }
+
+  const { data: updatedCt, error: ctErr } = await supabase
+    .from('contacts')
+    .update({ lead_score: draft.leadScore })
+    .eq('id', thread.contact.id)
+    .eq('org_id', orgId)
+    .select(CONTACT_COLUMNS)
+    .single()
+
+  if (ctErr || !updatedCt) {
+    throw new Error(`Failed to save estimated lead score: ${ctErr?.message ?? 'missing'}`)
+  }
+
+  return {
+    draft,
+    cached: false,
+    conversation: updatedConv as Conversation,
+    contact: updatedCt as Contact,
+  }
 }
 
 /** Backwards-compatible alias for `processMetaWebhookEvents`. */

@@ -22,7 +22,9 @@ import {
   type MessageTemplate,
 } from '../../../integrations/meta/types'
 import { createBrowserSupabaseClient, isSupabaseConfigured } from '../../../lib/supabase/client'
+import { buildMockReplyDraftAndScore } from '../prompts'
 import {
+  type AiReplyDraftOutput,
   CHANNEL_PROVIDERS,
   type ChannelProvider,
   CONVERSATION_STATUSES,
@@ -199,6 +201,7 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
   const [loadingList, setLoadingList] = useState(isLiveAuthenticated)
   const [loadingThread, setLoadingThread] = useState(false)
   const [sending, setSending] = useState(false)
+  const [draftingAi, setDraftingAi] = useState(false)
   const [savingMeta, setSavingMeta] = useState(false)
   const [seeding, setSeeding] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -749,6 +752,105 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
     }
   }
 
+  const activeAiAssist: AiReplyDraftOutput | null = useMemo(() => {
+    if (!selectedItem) return null
+    const meta = selectedItem.conversation.metadata as Record<string, unknown> | null
+    const assist = meta?.ai_assist as { draft?: AiReplyDraftOutput } | undefined
+    return assist?.draft ?? null
+  }, [selectedItem])
+
+  const handleGenerateAiDraft = async (force = false) => {
+    if (!selectedItem || draftingAi) return
+    setDraftingAi(true)
+    setErrorMsg(null)
+    setActionNotice(null)
+
+    try {
+      if (!isLiveAuthenticated) {
+        const draft = buildMockReplyDraftAndScore({
+          provider: selectedItem.conversation.provider,
+          windowOpen,
+          existingTags: [...selectedItem.contact.tags, ...selectedItem.conversation.tags],
+          messages: activeMessages.map((m) => ({
+            direction: m.direction,
+            body: m.body,
+            messageType: m.message_type,
+            sentAt: m.sent_at,
+          })),
+        })
+        const nowIso = new Date().toISOString()
+        setItems((prev) =>
+          prev.map((item) =>
+            item.conversation.id === selectedItem.conversation.id
+              ? {
+                  ...item,
+                  conversation: {
+                    ...item.conversation,
+                    ai_draft_reply: draft.draftReply,
+                    metadata: {
+                      ...item.conversation.metadata,
+                      ai_assist: { inputHash: 'demo', draft, generatedAt: nowIso },
+                    },
+                  },
+                  contact: {
+                    ...item.contact,
+                    lead_score: draft.leadScore,
+                  },
+                }
+              : item
+          )
+        )
+        setActionNotice('AI draft & estimated score ready (demo mode) — review before sending.')
+        return
+      }
+
+      const res = await fetch(`/api/inbox/conversations/${selectedItem.conversation.id}/draft`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ orgId, force }),
+      })
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        error?: string
+        cached?: boolean
+        conversation?: InboxConversationSummary['conversation']
+        contact?: InboxConversationSummary['contact']
+      } | null
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error ?? 'Failed to generate AI draft')
+      }
+
+      setItems((prev) =>
+        prev.map((item) =>
+          item.conversation.id === selectedItem.conversation.id
+            ? {
+                ...item,
+                conversation: data.conversation ?? item.conversation,
+                contact: data.contact ?? item.contact,
+              }
+            : item
+        )
+      )
+      setActionNotice(
+        data.cached
+          ? 'Loaded cached AI draft & estimated score — review before sending.'
+          : 'AI draft & estimated score ready — review before sending.'
+      )
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate AI draft.')
+    } finally {
+      setDraftingAi(false)
+    }
+  }
+
+  const handleApplySuggestedTag = async (tag: string) => {
+    if (!selectedItem) return
+    if (selectedItem.contact.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) return
+    await patchConversation(selectedItem.conversation.id, {
+      contact_tags: [...selectedItem.contact.tags, tag],
+    })
+  }
+
   return (
     <div className="space-y-4 max-w-7xl mx-auto py-2">
       {/* Header */}
@@ -1061,7 +1163,7 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
                         <span>{getContactDisplayName(selectedItem)}</span>
                         {selectedItem.contact.lead_score !== null && (
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
-                            Score {selectedItem.contact.lead_score}
+                            Score {selectedItem.contact.lead_score} (est.)
                           </span>
                         )}
                       </div>
@@ -1247,18 +1349,77 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
                   </p>
                 )}
 
-                {selectedItem.conversation.ai_draft_reply && windowOpen && (
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setReplyText(selectedItem.conversation.ai_draft_reply ?? '')}
-                      className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Use Saved Draft</span>
-                    </button>
+                {/* Suggest-only AI Reply Draft & Estimated Lead Score */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => void handleGenerateAiDraft(false)}
+                        disabled={draftingAi}
+                        className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                        <span>{draftingAi ? 'Drafting...' : 'AI Draft & Score'}</span>
+                      </button>
+
+                      {selectedItem.conversation.ai_draft_reply && windowOpen && (
+                        <button
+                          type="button"
+                          onClick={() => setReplyText(selectedItem.conversation.ai_draft_reply ?? '')}
+                          className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-medium cursor-pointer"
+                        >
+                          Use Draft
+                        </button>
+                      )}
+                    </div>
+
+                    <span className="text-[10px] text-slate-500">
+                      Suggest only · human sends · PII redacted · score is estimated
+                    </span>
                   </div>
-                )}
+
+                  {activeAiAssist && (
+                    <div className="rounded-lg bg-blue-50/70 border border-blue-200 p-2.5 space-y-1.5 text-xs">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-blue-900 uppercase text-[10px] px-1.5 py-0.5 rounded bg-white border border-blue-200">
+                          {activeAiAssist.scoreTier} · {activeAiAssist.leadScore}/100 (est.)
+                        </span>
+                        <span className="text-blue-900/90">{activeAiAssist.rationale}</span>
+                      </div>
+                      {activeAiAssist.suggestedTags.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] text-blue-800/80">Suggested tags:</span>
+                          {activeAiAssist.suggestedTags.map((tag) => {
+                            const exists = selectedItem.contact.tags.some(
+                              (t) => t.toLowerCase() === tag.toLowerCase()
+                            )
+                            return (
+                              <button
+                                key={tag}
+                                type="button"
+                                disabled={exists || savingMeta}
+                                onClick={() => void handleApplySuggestedTag(tag)}
+                                className={`text-[10px] px-1.5 py-0.5 rounded border ${
+                                  exists
+                                    ? 'bg-white/60 border-blue-100 text-blue-400 cursor-default'
+                                    : 'bg-white border-blue-200 text-blue-800 hover:bg-blue-100 cursor-pointer'
+                                }`}
+                              >
+                                {exists ? `#${tag}` : `+ ${tag}`}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
+                      {!windowOpen && (
+                        <p className="text-[11px] text-amber-800">
+                          Suggested copy (use as template inspiration — 24h window is closed): &ldquo;{activeAiAssist.draftReply}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
 
                 {isWhatsApp && !windowOpen ? (
                   <form onSubmit={(e) => void handleSendReply(e)} className="space-y-2.5">
