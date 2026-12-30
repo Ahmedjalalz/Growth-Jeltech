@@ -144,10 +144,10 @@ describe('meta messaging adapter', () => {
     expect(provider.parseWebhookPayload({ invalid: true })).toEqual([])
   })
 
-  it('keeps unimplemented live provider calls explicitly deferred to P4-5', async () => {
-    const realProvider = new RealMessagingProvider({ graphVersion: 'v21.0' })
+  it('keeps listChannels unimplemented and requires META_PAGE_ACCESS_TOKEN for live Instagram sends', async () => {
+    const realProvider = new RealMessagingProvider({ graphVersion: 'v21.0', pageAccessToken: '' })
 
-    await expect(realProvider.listChannels()).rejects.toThrow(/P4-5/)
+    await expect(realProvider.listChannels()).rejects.toThrow(/not wired yet/)
     await expect(
       realProvider.sendMessage({
         provider: 'instagram',
@@ -156,7 +156,7 @@ describe('meta messaging adapter', () => {
         messageType: 'text',
         body: 'Hello',
       })
-    ).rejects.toThrow(/v21\.0/)
+    ).rejects.toThrow(/META_PAGE_ACCESS_TOKEN/)
     expect(realProvider.parseWebhookPayload({})).toEqual([])
   })
 })

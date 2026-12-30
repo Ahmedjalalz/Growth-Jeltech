@@ -6,7 +6,9 @@ import {
 } from '../../../../integrations/meta'
 import { getServerEnv } from '../../../../lib/env'
 import { createAdminSupabaseClient } from '../../../../lib/supabase/admin'
-import { processWhatsAppWebhookEvents } from '../../../../modules/inbox/service'
+import { processMetaWebhookEvents } from '../../../../modules/inbox/service'
+
+const SUPPORTED_WEBHOOK_OBJECTS = new Set(['whatsapp_business_account', 'page', 'instagram'])
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -46,15 +48,15 @@ export async function POST(request: Request) {
       ? (payload as { object?: unknown }).object
       : undefined
 
-  if (objectType !== 'whatsapp_business_account') {
+  if (typeof objectType !== 'string' || !SUPPORTED_WEBHOOK_OBJECTS.has(objectType)) {
     return NextResponse.json({ ok: true, ignored: true, reason: 'unsupported_object' })
   }
 
   try {
     const admin = createAdminSupabaseClient()
-    // Pure payload parsing uses WhatsApp schema regardless of USE_MOCK_PROVIDERS.
+    // Pure payload parsing handles WhatsApp, Messenger, and Instagram regardless of USE_MOCK_PROVIDERS.
     const parserProvider = new RealMessagingProvider({ graphVersion: env.META_GRAPH_VERSION })
-    const summary = await processWhatsAppWebhookEvents(admin, payload, parserProvider)
+    const summary = await processMetaWebhookEvents(admin, payload, parserProvider)
     return NextResponse.json({ ok: true, summary })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Webhook processing failed'

@@ -3,6 +3,8 @@ import { getServerEnv } from '../../lib/env'
 import type { ChannelProvider, MessageDeliveryStatus, MessageType } from '../../modules/inbox/schema'
 import {
   assertMessagingWindow,
+  isWithinMessagingWindow,
+  MessagingWindowClosedError,
   type MessagingChannelDescriptor,
   type MessagingProvider,
   type MessageTemplate,
@@ -30,6 +32,58 @@ const sendApiResponseSchema = z.object({
       })
     )
     .min(1),
+})
+
+const pageSendApiResponseSchema = z.object({
+  recipient_id: z.string().optional(),
+  message_id: z.string().min(1),
+})
+
+const pageWebhookAttachmentSchema = z.object({
+  type: z.string().optional(),
+  payload: z
+    .object({
+      url: z.string().optional(),
+    })
+    .optional(),
+})
+
+const pageWebhookEventSchema = z.object({
+  sender: z.object({ id: z.string().min(1) }),
+  recipient: z.object({ id: z.string().min(1) }),
+  timestamp: z.number().optional(),
+  message: z
+    .object({
+      mid: z.string().min(1),
+      text: z.string().optional(),
+      is_echo: z.boolean().optional(),
+      attachments: z.array(pageWebhookAttachmentSchema).optional(),
+    })
+    .optional(),
+  postback: z
+    .object({
+      mid: z.string().optional(),
+      title: z.string().optional(),
+      payload: z.string().optional(),
+    })
+    .optional(),
+  delivery: z
+    .object({
+      mids: z.array(z.string().min(1)).optional(),
+      watermark: z.number().optional(),
+    })
+    .optional(),
+})
+
+const pageWebhookPayloadSchema = z.object({
+  object: z.enum(['page', 'instagram']),
+  entry: z.array(
+    z.object({
+      id: z.string().min(1),
+      time: z.number().optional(),
+      messaging: z.array(pageWebhookEventSchema).optional(),
+    })
+  ),
 })
 
 const mediaMetadataResponseSchema = z.object({
@@ -129,6 +183,76 @@ function unixSecondsToIso(rawTimestamp?: string): string {
     if (Number.isFinite(ms)) return new Date(ms).toISOString()
   }
   return new Date().toISOString()
+}
+
+function metaEpochToIso(rawTimestamp?: number): string {
+  if (typeof rawTimestamp === 'number' && Number.isFinite(rawTimestamp) && rawTimestamp > 0) {
+    // Page/Instagram webhooks typically emit ms; guard against seconds.
+    const ms = rawTimestamp > 1e12 ? rawTimestamp : rawTimestamp * 1000
+    return new Date(ms).toISOString()
+  }
+  return new Date().toISOString()
+}
+
+function mapAttachmentType(rawType?: string): MessageType {
+  switch (rawType) {
+    case 'image':
+    case 'audio':
+    case 'video':
+      return rawType
+    case 'file':
+      return 'document'
+    default:
+      return 'unknown'
+  }
+}
+
+function toSafeHttpUrl(rawUrl?: string): string | undefined {
+  if (!rawUrl) return undefined
+  return /^https?:\/\//i.test(rawUrl) ? rawUrl : undefined
+}
+
+function buildPageSendPayload(input: SendMessageRequest): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    recipient: { id: input.externalRecipientId },
+    ...(input.provider === 'messenger' ? { messaging_type: 'RESPONSE' } : {}),
+  }
+
+  if (input.messageType === 'text') {
+    if (!input.body?.trim()) {
+      throw new Error(`Meta ${input.provider} text message requires a non-empty body.`)
+    }
+    return {
+      ...base,
+      message: { text: input.body },
+    }
+  }
+
+  if (
+    input.messageType === 'image' ||
+    input.messageType === 'audio' ||
+    input.messageType === 'video' ||
+    input.messageType === 'document'
+  ) {
+    if (!input.mediaUrl?.trim()) {
+      throw new Error(`Meta ${input.provider} ${input.messageType} message requires mediaUrl.`)
+    }
+    const attachmentType = input.messageType === 'document' ? 'file' : input.messageType
+    return {
+      ...base,
+      message: {
+        attachment: {
+          type: attachmentType,
+          payload: {
+            url: input.mediaUrl.trim(),
+            is_reusable: true,
+          },
+        },
+      },
+    }
+  }
+
+  throw new Error(`Unsupported ${input.provider} outbound messageType: ${input.messageType}`)
 }
 
 function normalizeMessageType(rawType: string): MessageType {
@@ -238,6 +362,8 @@ export interface RealMessagingProviderOptions {
   graphVersion?: string
   accessToken?: string
   phoneNumberId?: string
+  pageAccessToken?: string
+  pageId?: string
   fetchFn?: FetchFn
   timeoutMs?: number
   maxRetries?: number
@@ -246,8 +372,8 @@ export interface RealMessagingProviderOptions {
 
 /**
  * Live Meta Graph API messaging provider.
- * WhatsApp Cloud API send/webhook/media metadata are wired for `META_GRAPH_VERSION`.
- * Messenger and Instagram DM calls remain deferred to P4-5.
+ * Supports WhatsApp Cloud API (P4-3), Messenger Page Send API & Instagram Messaging API (P4-5),
+ * pinned to `META_GRAPH_VERSION`.
  */
 export class RealMessagingProvider implements MessagingProvider {
   readonly mode = 'dev_live' as const
@@ -255,6 +381,8 @@ export class RealMessagingProvider implements MessagingProvider {
   readonly graphVersion: string
   private readonly accessToken?: string
   private readonly defaultPhoneNumberId?: string
+  private readonly pageAccessToken?: string
+  private readonly defaultPageId?: string
   private readonly fetchFn: FetchFn
   private readonly timeoutMs: number
   private readonly maxRetries: number
@@ -265,6 +393,8 @@ export class RealMessagingProvider implements MessagingProvider {
     this.graphVersion = options.graphVersion ?? env.META_GRAPH_VERSION
     this.accessToken = options.accessToken ?? env.WHATSAPP_ACCESS_TOKEN
     this.defaultPhoneNumberId = options.phoneNumberId ?? env.WHATSAPP_PHONE_NUMBER_ID
+    this.pageAccessToken = options.pageAccessToken ?? env.META_PAGE_ACCESS_TOKEN
+    this.defaultPageId = options.pageId ?? env.META_PAGE_ID
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init))
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES
@@ -273,8 +403,7 @@ export class RealMessagingProvider implements MessagingProvider {
 
   private notImplementedError(providerOrAction: string): Error {
     return new Error(
-      `Meta live messaging (${providerOrAction}) for Graph API ${this.graphVersion} is not wired yet. ` +
-        `Keep USE_MOCK_PROVIDERS=true until P4-5 (Messenger & Instagram) is completed.`
+      `Meta live messaging (${providerOrAction}) for Graph API ${this.graphVersion} is not wired yet.`
     )
   }
 
@@ -282,6 +411,14 @@ export class RealMessagingProvider implements MessagingProvider {
     const token = this.accessToken?.trim()
     if (!token) {
       throw new Error('Missing WHATSAPP_ACCESS_TOKEN for live WhatsApp Cloud API calls.')
+    }
+    return token
+  }
+
+  private requirePageAccessToken(): string {
+    const token = this.pageAccessToken?.trim()
+    if (!token) {
+      throw new Error('Missing META_PAGE_ACCESS_TOKEN for live Messenger/Instagram calls.')
     }
     return token
   }
@@ -326,9 +463,60 @@ export class RealMessagingProvider implements MessagingProvider {
     throw this.notImplementedError(`listTemplates:${provider}`)
   }
 
+  private async sendPageMessagingMessage(input: SendMessageRequest): Promise<SendMessageResult> {
+    if (input.lastInboundAt !== undefined && !isWithinMessagingWindow(input.lastInboundAt)) {
+      throw new MessagingWindowClosedError(
+        input.provider,
+        `The 24-hour standard messaging window is closed for ${input.provider}.`
+      )
+    }
+
+    const token = this.requirePageAccessToken()
+    const targetAccountId = assertSafePathSegment(
+      input.channelExternalAccountId || this.defaultPageId || '',
+      'page_id'
+    )
+    const body = buildPageSendPayload(input)
+    const endpoint = `${GRAPH_BASE_URL}/${this.graphVersion}/${targetAccountId}/messages`
+
+    // Send token via Authorization header so credentials never appear in URLs or logs.
+    const res = await this.fetchWithRetry(endpoint, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+
+    const json: unknown = await res.json().catch(() => null)
+    if (!res.ok) {
+      const errParsed = graphErrorResponseSchema.safeParse(json)
+      const detail = errParsed.success ? errParsed.data.error?.message : undefined
+      throw new Error(
+        `Meta ${input.provider} send failed (${res.status})${detail ? `: ${detail}` : ''}`
+      )
+    }
+
+    const parsed = pageSendApiResponseSchema.safeParse(json)
+    if (!parsed.success) {
+      throw new Error(`Meta ${input.provider} response did not include message_id.`)
+    }
+
+    return {
+      externalMessageId: parsed.data.message_id,
+      provider: input.provider,
+      deliveryStatus: 'sent',
+      sentAt: new Date().toISOString(),
+      isMock: false,
+      devMode: true,
+      usedTemplate: false,
+    }
+  }
+
   async sendMessage(input: SendMessageRequest): Promise<SendMessageResult> {
-    if (input.provider !== 'whatsapp') {
-      throw this.notImplementedError(`sendMessage:${input.provider}`)
+    if (input.provider === 'messenger' || input.provider === 'instagram') {
+      return this.sendPageMessagingMessage(input)
     }
 
     // Enforce the 24-hour WhatsApp window before any credential check or network request.
@@ -422,49 +610,111 @@ export class RealMessagingProvider implements MessagingProvider {
   }
 
   parseWebhookPayload(payload: unknown): NormalizedInboundMessage[] {
-    const parsed = waWebhookPayloadSchema.safeParse(payload)
-    if (!parsed.success) return []
+    const waParsed = waWebhookPayloadSchema.safeParse(payload)
+    if (waParsed.success) {
+      const messages: NormalizedInboundMessage[] = []
+      for (const entry of waParsed.data.entry) {
+        for (const change of entry.changes) {
+          const value = change.value
+          const phoneNumberId = value.metadata?.phone_number_id
+          if (!phoneNumberId || !value.messages?.length) continue
 
-    const messages: NormalizedInboundMessage[] = []
-    for (const entry of parsed.data.entry) {
-      for (const change of entry.changes) {
-        const value = change.value
-        const phoneNumberId = value.metadata?.phone_number_id
-        if (!phoneNumberId || !value.messages?.length) continue
+          const contactNames = new Map<string, string>()
+          for (const contact of value.contacts ?? []) {
+            if (contact.profile?.name) {
+              contactNames.set(contact.wa_id, contact.profile.name)
+            }
+          }
 
-        const contactNames = new Map<string, string>()
-        for (const contact of value.contacts ?? []) {
-          if (contact.profile?.name) {
-            contactNames.set(contact.wa_id, contact.profile.name)
+          for (const msg of value.messages) {
+            const messageType = normalizeMessageType(msg.type)
+            const media = msg.image ?? msg.audio ?? msg.video ?? msg.document
+            const body =
+              msg.text?.body ??
+              media?.caption ??
+              msg.interactive?.button_reply?.title ??
+              msg.interactive?.list_reply?.title ??
+              media?.filename
+
+            messages.push({
+              provider: 'whatsapp',
+              channelExternalAccountId: phoneNumberId,
+              externalMessageId: msg.id,
+              senderExternalId: msg.from,
+              senderName: contactNames.get(msg.from),
+              messageType,
+              body,
+              mediaId: media?.id,
+              mediaMimeType: media?.mime_type,
+              sentAt: unixSecondsToIso(msg.timestamp),
+              // Store minimal sanitized metadata rather than dumping raw personal payload blobs.
+              rawPayload: {
+                type: msg.type,
+                timestamp: msg.timestamp ?? null,
+                mediaId: media?.id ?? null,
+              },
+            })
           }
         }
+      }
+      return messages
+    }
 
-        for (const msg of value.messages) {
-          const messageType = normalizeMessageType(msg.type)
-          const media = msg.image ?? msg.audio ?? msg.video ?? msg.document
+    const pageParsed = pageWebhookPayloadSchema.safeParse(payload)
+    if (!pageParsed.success) return []
+
+    const provider: ChannelProvider = pageParsed.data.object === 'instagram' ? 'instagram' : 'messenger'
+    const messages: NormalizedInboundMessage[] = []
+
+    for (const entry of pageParsed.data.entry) {
+      for (const event of entry.messaging ?? []) {
+        if (event.message) {
+          // Skip Page/IG outbound echoes so our own replies do not duplicate as inbound leads.
+          if (event.message.is_echo) continue
+
+          const firstAttachment = event.message.attachments?.[0]
+          const messageType = firstAttachment
+            ? mapAttachmentType(firstAttachment.type)
+            : 'text'
+          const mediaUrl = toSafeHttpUrl(firstAttachment?.payload?.url)
           const body =
-            msg.text?.body ??
-            media?.caption ??
-            msg.interactive?.button_reply?.title ??
-            msg.interactive?.list_reply?.title ??
-            media?.filename
+            event.message.text ?? (firstAttachment?.type ? `[${firstAttachment.type}]` : undefined)
 
           messages.push({
-            provider: 'whatsapp',
-            channelExternalAccountId: phoneNumberId,
-            externalMessageId: msg.id,
-            senderExternalId: msg.from,
-            senderName: contactNames.get(msg.from),
+            provider,
+            channelExternalAccountId: entry.id || event.recipient.id,
+            externalMessageId: event.message.mid,
+            senderExternalId: event.sender.id,
             messageType,
             body,
-            mediaId: media?.id,
-            mediaMimeType: media?.mime_type,
-            sentAt: unixSecondsToIso(msg.timestamp),
-            // Store minimal sanitized metadata rather than dumping raw personal payload blobs.
+            mediaUrl,
+            sentAt: metaEpochToIso(event.timestamp ?? entry.time),
             rawPayload: {
-              type: msg.type,
-              timestamp: msg.timestamp ?? null,
-              mediaId: media?.id ?? null,
+              object: pageParsed.data.object,
+              isPostback: false,
+              attachmentType: firstAttachment?.type ?? null,
+            },
+          })
+          continue
+        }
+
+        if (event.postback) {
+          const postbackBody = event.postback.title ?? event.postback.payload
+          const externalMessageId =
+            event.postback.mid ??
+            `postback-${event.sender.id}-${event.timestamp ?? entry.time ?? 0}`
+
+          messages.push({
+            provider,
+            channelExternalAccountId: entry.id || event.recipient.id,
+            externalMessageId,
+            senderExternalId: event.sender.id,
+            messageType: 'interactive',
+            body: postbackBody,
+            sentAt: metaEpochToIso(event.timestamp ?? entry.time),
+            rawPayload: {
+              object: pageParsed.data.object,
+              isPostback: true,
             },
           })
         }
@@ -475,33 +725,62 @@ export class RealMessagingProvider implements MessagingProvider {
   }
 
   parseWebhookStatuses(payload: unknown): NormalizedMessageStatus[] {
-    const parsed = waWebhookPayloadSchema.safeParse(payload)
-    if (!parsed.success) return []
+    const waParsed = waWebhookPayloadSchema.safeParse(payload)
+    if (waParsed.success) {
+      const statuses: NormalizedMessageStatus[] = []
+      for (const entry of waParsed.data.entry) {
+        for (const change of entry.changes) {
+          const value = change.value
+          const phoneNumberId = value.metadata?.phone_number_id
+          if (!phoneNumberId || !value.statuses?.length) continue
 
+          for (const statusItem of value.statuses) {
+            const firstError = statusItem.errors?.[0]
+            const errorMessage = firstError?.title ?? firstError?.message
+            const deliveryStatus: MessageDeliveryStatus = statusItem.status
+
+            statuses.push({
+              provider: 'whatsapp',
+              channelExternalAccountId: phoneNumberId,
+              externalMessageId: statusItem.id,
+              deliveryStatus,
+              recipientExternalId: statusItem.recipient_id,
+              errorMessage,
+              timestamp: unixSecondsToIso(statusItem.timestamp),
+              rawPayload: {
+                status: statusItem.status,
+                timestamp: statusItem.timestamp ?? null,
+                errorCode: firstError?.code ?? null,
+              },
+            })
+          }
+        }
+      }
+      return statuses
+    }
+
+    const pageParsed = pageWebhookPayloadSchema.safeParse(payload)
+    if (!pageParsed.success) return []
+
+    const provider: ChannelProvider = pageParsed.data.object === 'instagram' ? 'instagram' : 'messenger'
     const statuses: NormalizedMessageStatus[] = []
-    for (const entry of parsed.data.entry) {
-      for (const change of entry.changes) {
-        const value = change.value
-        const phoneNumberId = value.metadata?.phone_number_id
-        if (!phoneNumberId || !value.statuses?.length) continue
 
-        for (const statusItem of value.statuses) {
-          const firstError = statusItem.errors?.[0]
-          const errorMessage = firstError?.title ?? firstError?.message
-          const deliveryStatus: MessageDeliveryStatus = statusItem.status
+    for (const entry of pageParsed.data.entry) {
+      for (const event of entry.messaging ?? []) {
+        const mids = event.delivery?.mids ?? []
+        if (mids.length === 0) continue
 
+        for (const mid of mids) {
           statuses.push({
-            provider: 'whatsapp',
-            channelExternalAccountId: phoneNumberId,
-            externalMessageId: statusItem.id,
-            deliveryStatus,
-            recipientExternalId: statusItem.recipient_id,
-            errorMessage,
-            timestamp: unixSecondsToIso(statusItem.timestamp),
+            provider,
+            channelExternalAccountId: entry.id || event.recipient.id,
+            externalMessageId: mid,
+            deliveryStatus: 'delivered',
+            recipientExternalId: event.sender.id,
+            timestamp: metaEpochToIso(event.delivery?.watermark ?? event.timestamp ?? entry.time),
             rawPayload: {
-              status: statusItem.status,
-              timestamp: statusItem.timestamp ?? null,
-              errorCode: firstError?.code ?? null,
+              object: pageParsed.data.object,
+              status: 'delivered',
             },
           })
         }

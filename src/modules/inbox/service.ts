@@ -133,32 +133,42 @@ async function findChannelByExternalAccount(
   return (data as ChannelLookupRow | null) ?? null
 }
 
-async function findOrCreateWhatsAppContact(
+async function findOrCreateContactByProvider(
   adminSupabase: SupabaseClient,
   orgId: string,
-  whatsappId: string,
+  provider: ChannelProvider,
+  externalId: string,
   name?: string
 ): Promise<string> {
+  const idColumn =
+    provider === 'whatsapp'
+      ? 'whatsapp_id'
+      : provider === 'instagram'
+        ? 'instagram_id'
+        : 'messenger_id'
+
   const { data: existing, error: selectErr } = await adminSupabase
     .from('contacts')
     .select('id')
     .eq('org_id', orgId)
-    .eq('whatsapp_id', whatsappId)
+    .eq(idColumn, externalId)
     .maybeSingle()
 
   if (selectErr) throw new Error(`Failed to look up contact: ${selectErr.message}`)
   if (existing?.id) return existing.id as string
 
+  const insertRow: Record<string, unknown> = {
+    org_id: orgId,
+    [idColumn]: externalId,
+    ...(provider === 'whatsapp' ? { phone: externalId } : {}),
+    name: name?.trim() || externalId,
+    tags: [],
+    metadata: { source: `${provider}_webhook` },
+  }
+
   const { data: inserted, error: insertErr } = await adminSupabase
     .from('contacts')
-    .insert({
-      org_id: orgId,
-      whatsapp_id: whatsappId,
-      phone: whatsappId,
-      name: name?.trim() || whatsappId,
-      tags: [],
-      metadata: { source: 'whatsapp_webhook' },
-    })
+    .insert(insertRow)
     .select('id')
     .single()
 
@@ -166,13 +176,13 @@ async function findOrCreateWhatsAppContact(
     return inserted.id as string
   }
 
-  // Handle concurrent webhook delivery hitting unique (org_id, whatsapp_id).
+  // Handle concurrent webhook delivery hitting unique (org_id, <provider>_id).
   if (isUniqueViolation(insertErr)) {
     const { data: retry, error: retryErr } = await adminSupabase
       .from('contacts')
       .select('id')
       .eq('org_id', orgId)
-      .eq('whatsapp_id', whatsappId)
+      .eq(idColumn, externalId)
       .single()
     if (retryErr || !retry?.id) {
       throw new Error(`Failed to reload contact after conflict: ${retryErr?.message ?? 'missing'}`)
@@ -269,12 +279,11 @@ async function upsertInboundConversation(
 }
 
 /**
- * Processes verified Meta WhatsApp webhook events (`messages` and `statuses`) idempotently.
- * Must only be called with a server-side admin client AFTER `X-Hub-Signature-256` verification.
- * Note: Meta media download URLs expire in 5 minutes, so inbound media persists `mediaId` in
- * `raw_payload` for on-demand lookup/archival rather than storing expiring URLs.
+ * Processes verified Meta webhook events (`whatsapp_business_account`, `page`, `instagram`)
+ * idempotently. Must only be called with a server-side admin client AFTER `X-Hub-Signature-256`
+ * verification.
  */
-export async function processWhatsAppWebhookEvents(
+export async function processMetaWebhookEvents(
   adminSupabase: SupabaseClient,
   payload: unknown,
   provider: MessagingProvider
@@ -314,9 +323,10 @@ export async function processWhatsAppWebhookEvents(
       continue
     }
 
-    const contactId = await findOrCreateWhatsAppContact(
+    const contactId = await findOrCreateContactByProvider(
       adminSupabase,
       channel.org_id,
+      msg.provider,
       msg.senderExternalId,
       msg.senderName
     )
@@ -402,6 +412,9 @@ export async function processWhatsAppWebhookEvents(
 
   return summary
 }
+
+/** Backwards-compatible alias for `processMetaWebhookEvents`. */
+export const processWhatsAppWebhookEvents = processMetaWebhookEvents
 
 /**
  * Sends an outbound reply inside an authenticated org conversation.

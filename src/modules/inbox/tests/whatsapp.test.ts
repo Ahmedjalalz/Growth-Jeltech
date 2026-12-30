@@ -272,7 +272,7 @@ describe('RealMessagingProvider WhatsApp Cloud API', () => {
     ).rejects.toBeInstanceOf(MessagingWindowClosedError)
     expect(calls.length).toBe(callsBefore)
 
-    // Instagram remains deferred to P4-5
+    // Instagram requires META_PAGE_ACCESS_TOKEN when calling live Graph API
     await expect(
       provider.sendMessage({
         provider: 'instagram',
@@ -281,7 +281,7 @@ describe('RealMessagingProvider WhatsApp Cloud API', () => {
         messageType: 'text',
         body: 'Hi',
       })
-    ).rejects.toThrow(/P4-5/)
+    ).rejects.toThrow(/META_PAGE_ACCESS_TOKEN/)
   })
 
   it('retrieves media metadata without leaking token and parses inbound messages/statuses', async () => {
