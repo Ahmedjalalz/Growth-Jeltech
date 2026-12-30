@@ -10,6 +10,13 @@ import {
   type SendMessageResult,
 } from '../../integrations/meta'
 import {
+  buildContactTimeline,
+  normalizeEmail,
+  resolveSubmissionMatchReason,
+  type TimelineEvent,
+  type TimelineSubmissionItem,
+} from './timeline'
+import {
   buildMockReplyDraftAndScore,
   buildReplyDraftAndScorePrompt,
   INBOX_REPLY_ASSIST_PROMPT_ID,
@@ -1206,4 +1213,177 @@ export async function seedMockInboxForOrg(
   }
 
   return summary
+}
+
+export const updateContactIdentitySchema = z.object({
+  name: z.string().trim().min(1).max(140).nullable().optional(),
+  email: z.string().trim().email().nullable().optional(),
+  phone: z.string().trim().min(4).max(40).nullable().optional(),
+})
+
+export type UpdateContactIdentityInput = z.infer<typeof updateContactIdentitySchema>
+
+export interface ContactTimelineResult {
+  contact: Contact
+  events: TimelineEvent[]
+  matchedSubmissions: TimelineSubmissionItem[]
+  linkedBookingsCount: number
+}
+
+interface RawFormSubmissionRow {
+  id: string
+  org_id: string
+  form_id: string
+  customer_name: string | null
+  customer_email: string | null
+  customer_phone: string | null
+  estimated_quote_minor: number | null
+  currency_code: string
+  status: string
+  source: string
+  created_at: string
+}
+
+/**
+ * Updates editable contact identity fields (name, normalized email, phone) so
+ * handle-only social leads can be linked to form submissions (and future bookings).
+ */
+export async function updateContactIdentity(
+  supabase: SupabaseClient,
+  orgId: string,
+  contactId: string,
+  input: UpdateContactIdentityInput
+): Promise<Contact> {
+  const parsed = updateContactIdentitySchema.parse(input)
+  const patch: Record<string, unknown> = {}
+
+  if (parsed.name !== undefined) patch.name = parsed.name
+  if (parsed.email !== undefined) patch.email = normalizeEmail(parsed.email)
+  if (parsed.phone !== undefined) patch.phone = parsed.phone?.trim() || null
+
+  if (Object.keys(patch).length === 0) {
+    throw new InboxValidationError('No contact fields provided to update.')
+  }
+
+  const { data, error } = await supabase
+    .from('contacts')
+    .update(patch)
+    .eq('id', contactId)
+    .eq('org_id', orgId)
+    .select(CONTACT_COLUMNS)
+    .maybeSingle()
+
+  if (error) throw new Error(`Failed to update contact: ${error.message}`)
+  if (!data) throw new InboxNotFoundError('Contact not found.')
+  return data as Contact
+}
+
+/**
+ * Builds a unified chronological timeline for a single org contact by combining:
+ * - all messages across that contact's conversations in `orgId`
+ * - matching `form_submissions` in `orgId` (by normalized email, phone, or manual link)
+ * - reserved `booking` slot (returns empty until Booking module P6-1 ships)
+ */
+export async function getContactTimeline(
+  supabase: SupabaseClient,
+  orgId: string,
+  contactId: string
+): Promise<ContactTimelineResult | null> {
+  const { data: contactData, error: ctErr } = await supabase
+    .from('contacts')
+    .select(CONTACT_COLUMNS)
+    .eq('id', contactId)
+    .eq('org_id', orgId)
+    .maybeSingle()
+
+  if (ctErr) throw new Error(`Failed to load contact: ${ctErr.message}`)
+  if (!contactData) return null
+  const contact = contactData as Contact
+
+  const [{ data: convRows, error: convErr }, { data: subRows, error: subErr }] =
+    await Promise.all([
+      supabase
+        .from('conversations')
+        .select('id, provider')
+        .eq('org_id', orgId)
+        .eq('contact_id', contact.id),
+      supabase
+        .from('form_submissions')
+        .select(
+          'id, org_id, form_id, customer_name, customer_email, customer_phone, estimated_quote_minor, currency_code, status, source, created_at'
+        )
+        .eq('org_id', orgId)
+        .order('created_at', { ascending: false }),
+    ])
+
+  if (convErr) throw new Error(`Failed to load contact conversations: ${convErr.message}`)
+  if (subErr) throw new Error(`Failed to load form submissions: ${subErr.message}`)
+
+  const providerByConvId = new Map<string, ChannelProvider>()
+  const convIds: string[] = []
+  for (const row of (convRows ?? []) as Array<{ id: string; provider: ChannelProvider }>) {
+    providerByConvId.set(row.id, row.provider)
+    convIds.push(row.id)
+  }
+
+  let messages: Array<Message & { provider: ChannelProvider | null }> = []
+  if (convIds.length > 0) {
+    const { data: msgRows, error: msgErr } = await supabase
+      .from('messages')
+      .select(MESSAGE_COLUMNS)
+      .eq('org_id', orgId)
+      .in('conversation_id', convIds)
+      .order('sent_at', { ascending: false })
+
+    if (msgErr) throw new Error(`Failed to load contact messages: ${msgErr.message}`)
+    messages = ((msgRows ?? []) as Message[]).map((msg) => ({
+      ...msg,
+      provider: providerByConvId.get(msg.conversation_id) ?? null,
+    }))
+  }
+
+  const rawLinked = (contact.metadata as Record<string, unknown> | null)?.linked_submission_ids
+  const linkedSubmissionIds = Array.isArray(rawLinked)
+    ? rawLinked.filter((v): v is string => typeof v === 'string')
+    : []
+
+  const matchedSubmissions: TimelineSubmissionItem[] = []
+  for (const sub of (subRows ?? []) as RawFormSubmissionRow[]) {
+    const matchedBy = resolveSubmissionMatchReason(
+      {
+        email: contact.email,
+        phone: contact.phone,
+        whatsapp_id: contact.whatsapp_id,
+        linkedSubmissionIds,
+      },
+      sub
+    )
+    if (!matchedBy) continue
+    matchedSubmissions.push({
+      id: sub.id,
+      formId: sub.form_id,
+      customerName: sub.customer_name,
+      customerEmail: sub.customer_email,
+      customerPhone: sub.customer_phone,
+      estimatedQuoteMinor: sub.estimated_quote_minor,
+      currencyCode: sub.currency_code,
+      status: sub.status,
+      source: sub.source,
+      createdAt: sub.created_at,
+      matchedBy,
+    })
+  }
+
+  const events = buildContactTimeline({
+    messages,
+    submissions: matchedSubmissions,
+    bookings: [],
+  })
+
+  return {
+    contact,
+    events,
+    matchedSubmissions,
+    linkedBookingsCount: 0,
+  }
 }

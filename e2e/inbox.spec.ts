@@ -44,7 +44,16 @@ test('unified inbox supports search, filters, assignment, status, tags, and 24h 
     page.getByRole('region', { name: 'Conversation thread' }).getByText('Yes, we have availability this weekend!')
   ).toBeVisible()
 
-  // Switch to >24h expired WhatsApp thread and verify template fallback
+  // Switch to unified Contact Timeline and link a form submission by email
+  await page.getByRole('button', { name: /^Timeline$/i }).click()
+  await expect(page.getByText('Link Contact Across Modules')).toBeVisible()
+  await page.getByLabel('Contact email for linking').fill('cameron.bell@gmail.com')
+  await page.getByRole('button', { name: /Save & Match/i }).click()
+  await expect(page.getByText(/Form Submission · Instant Move & Relocation Estimator/i)).toBeVisible()
+  await expect(page.getByText(/Matched by email/i)).toBeVisible()
+
+  // Switch back to Chat and test >24h expired WhatsApp template fallback
+  await page.getByRole('button', { name: /^Chat$/i }).click()
   await page.getByRole('group', { name: 'Filter by channel' }).getByRole('button', { name: 'WhatsApp' }).click()
   await page.getByRole('button', { name: /Bilal Ahmed \(Mock\)/i }).click()
   await expect(page.getByText('Template Required (>24h)')).toBeVisible()

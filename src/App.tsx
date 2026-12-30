@@ -300,6 +300,7 @@ export const App: React.FC = () => {
               currentProfile={currentProfile}
               userEmail={userEmail}
               leads={leads}
+              submissions={submissions}
               onUpdateLeads={setLeads}
               onUnreadCountChange={setLiveUnreadLeadCount}
             />

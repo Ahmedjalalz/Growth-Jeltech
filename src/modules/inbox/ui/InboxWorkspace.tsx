@@ -22,6 +22,7 @@ import {
   type MessageTemplate,
 } from '../../../integrations/meta/types'
 import { createBrowserSupabaseClient, isSupabaseConfigured } from '../../../lib/supabase/client'
+import { ContactTimelinePanel, type DemoSubmissionSource } from './ContactTimelinePanel'
 import { buildMockReplyDraftAndScore } from '../prompts'
 import {
   type AiReplyDraftOutput,
@@ -39,6 +40,7 @@ export interface InboxWorkspaceProps {
   isLiveAuthenticated: boolean
   initialDemoItems?: InboxConversationSummary[]
   initialDemoMessages?: Record<string, Message[]>
+  demoSubmissions?: DemoSubmissionSource[]
   onUnreadCountChange?: (count: number) => void
 }
 
@@ -164,6 +166,7 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
   isLiveAuthenticated,
   initialDemoItems = [],
   initialDemoMessages = {},
+  demoSubmissions = [],
   onUnreadCountChange,
 }) => {
   const [items, setItems] = useState<InboxConversationSummary[]>(
@@ -189,6 +192,7 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
   const [selectedId, setSelectedId] = useState<string>(
     isLiveAuthenticated ? '' : (initialDemoItems[0]?.conversation.id ?? '')
   )
+  const [threadView, setThreadView] = useState<'chat' | 'timeline'>('chat')
   const [mobileShowThread, setMobileShowThread] = useState(false)
 
   // Filters
@@ -1282,9 +1286,59 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
                       <Plus className="w-3 h-3" />
                     </button>
                   </form>
+
+                  <div
+                    role="group"
+                    aria-label="Thread view mode"
+                    className="ml-auto flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setThreadView('chat')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-all ${
+                        threadView === 'chat'
+                          ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Chat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setThreadView('timeline')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-all ${
+                        threadView === 'timeline'
+                          ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Timeline
+                    </button>
+                  </div>
                 </div>
               </div>
 
+              {threadView === 'timeline' ? (
+                <ContactTimelinePanel
+                  key={selectedItem.contact.id}
+                  orgId={orgId}
+                  orgTimezone={orgTimezone}
+                  isLiveAuthenticated={isLiveAuthenticated}
+                  contact={selectedItem.contact}
+                  messages={activeMessages}
+                  demoSubmissions={demoSubmissions}
+                  onContactUpdated={(updatedContact) => {
+                    setItems((prev) =>
+                      prev.map((item) =>
+                        item.contact.id === updatedContact.id
+                          ? { ...item, contact: updatedContact }
+                          : item
+                      )
+                    )
+                  }}
+                />
+              ) : (
+                <>
               {/* Message Thread */}
               <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 max-h-[420px] bg-slate-50/30">
                 {loadingThread ? (
@@ -1512,6 +1566,8 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
                   </form>
                 )}
               </div>
+                </>
+              )}
             </>
           ) : (
             <div className="p-12 text-center text-xs text-slate-400 flex flex-col items-center justify-center flex-1">

@@ -1,16 +1,18 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
-import type { BusinessProfile, UnifiedLeadConversation } from '../data/mockData'
+import type { BusinessProfile, FormSubmission, UnifiedLeadConversation } from '../data/mockData'
 import { isSupabaseConfigured } from '../lib/supabase/client'
 import type { ChannelProvider, ConversationStatus, Message } from '../modules/inbox/schema'
 import type { InboxConversationSummary } from '../modules/inbox/service'
+import type { DemoSubmissionSource } from '../modules/inbox/ui/ContactTimelinePanel'
 import { InboxWorkspace } from '../modules/inbox/ui/InboxWorkspace'
 
 interface UnifiedLeadsInboxProps {
   currentProfile?: BusinessProfile
   userEmail?: string | null
   leads: UnifiedLeadConversation[]
+  submissions?: FormSubmission[]
   onUpdateLeads?: (leads: UnifiedLeadConversation[]) => void
   onUnreadCountChange?: (count: number) => void
 }
@@ -31,6 +33,7 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
   currentProfile,
   userEmail = null,
   leads,
+  submissions = [],
   onUnreadCountChange,
 }) => {
   const isLiveAuthenticated = Boolean(userEmail) && isSupabaseConfigured()
@@ -211,6 +214,24 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
     return { demoItems: items, demoMessages: messagesMap }
   }, [leads, orgId, baseNow])
 
+  const demoSubmissions: DemoSubmissionSource[] = useMemo(() => {
+    return submissions.map((sub, idx) => {
+      const digits = Number(sub.estimatedQuote.replace(/[^\d.]/g, ''))
+      return {
+        id: sub.id,
+        formId: sub.formName,
+        customerName: sub.customerName,
+        customerEmail: sub.customerEmail,
+        customerPhone: null,
+        estimatedQuoteMinor: Number.isFinite(digits) && digits > 0 ? Math.round(digits * 100) : null,
+        currencyCode: sub.estimatedQuote.includes('NZD') ? 'NZD' : 'USD',
+        status: sub.status,
+        source: 'hosted',
+        createdAt: new Date(baseNow - (idx + 2) * 30 * 60 * 1000).toISOString(),
+      }
+    })
+  }, [submissions, baseNow])
+
   return (
     <InboxWorkspace
       key={`${orgId}-${isLiveAuthenticated ? 'live' : 'demo'}`}
@@ -218,6 +239,7 @@ export const UnifiedLeadsInbox: React.FC<UnifiedLeadsInboxProps> = ({
       isLiveAuthenticated={isLiveAuthenticated}
       initialDemoItems={demoItems}
       initialDemoMessages={demoMessages}
+      demoSubmissions={demoSubmissions}
       onUnreadCountChange={onUnreadCountChange}
     />
   )
