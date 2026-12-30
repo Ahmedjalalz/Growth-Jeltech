@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -915,17 +916,40 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
         {(devMode || !isLiveAuthenticated) && (
           <div
             role="status"
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs"
+            className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg border text-xs ${
+              !isLiveAuthenticated
+                ? 'bg-blue-50/70 border-blue-200 text-blue-900'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}
           >
-            <Info className="w-4 h-4 shrink-0 text-amber-700" />
-            <span>
-              <strong>{isLiveAuthenticated && providerMode === 'dev_live' ? 'Development Mode' : 'Demo / Mock Mode'}:</strong>{' '}
-              {!isLiveAuthenticated
-                ? 'Showing local synthetic conversations. Sign in to connect your organization inbox with live Supabase Realtime.'
-                : providerMode === 'mock'
-                  ? 'USE_MOCK_PROVIDERS is active — replies are simulated safely without sending real Meta messages.'
-                  : 'Connected to Meta in development mode — only test numbers/accounts with app roles can receive messages.'}
-            </span>
+            <div className="flex items-center gap-2">
+              <Info
+                className={`w-4 h-4 shrink-0 ${
+                  !isLiveAuthenticated ? 'text-blue-600' : 'text-amber-700'
+                }`}
+              />
+              <span>
+                <strong>
+                  {isLiveAuthenticated && providerMode === 'dev_live'
+                    ? 'Development Mode'
+                    : 'Demo / Mock Mode'}
+                  :
+                </strong>{' '}
+                {!isLiveAuthenticated
+                  ? 'Showing local synthetic conversations. Sign in to connect your live organization inbox with Supabase Realtime.'
+                  : providerMode === 'mock'
+                    ? 'USE_MOCK_PROVIDERS is active — replies are simulated safely without sending real Meta messages.'
+                    : 'Connected to Meta in development mode — only test numbers/accounts with app roles can receive messages.'}
+              </span>
+            </div>
+            {!isLiveAuthenticated && (
+              <Link
+                href="/login"
+                className="shrink-0 inline-flex items-center justify-center px-3 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs transition-colors"
+              >
+                Sign In →
+              </Link>
+            )}
           </div>
         )}
 
@@ -938,7 +962,7 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search conversations"
-              placeholder="Search name, phone, handle, tag, or message..."
+              placeholder="Search name, phone, or message..."
               className="w-full pl-9 pr-8 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900 focus:bg-white"
             />
             {searchQuery && (
@@ -1148,7 +1172,7 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
               {/* Thread Header & Controls */}
               <div className="p-4 border-b border-slate-200 space-y-3 bg-white">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <button
                       type="button"
                       onClick={() => setMobileShowThread(false)}
@@ -1162,11 +1186,11 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
                       {getInitials(getContactDisplayName(selectedItem))}
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-sm font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                        <span>{getContactDisplayName(selectedItem)}</span>
+                        <span className="truncate">{getContactDisplayName(selectedItem)}</span>
                         {selectedItem.contact.lead_score !== null && (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
+                          <span className="whitespace-nowrap shrink-0 text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
                             Score {selectedItem.contact.lead_score} (est.)
                           </span>
                         )}
@@ -1198,7 +1222,7 @@ export const InboxWorkspace: React.FC<InboxWorkspaceProps> = ({
                   </div>
 
                   {/* Status + Assignment */}
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
                     <div>
                       <label htmlFor="thread-status-select" className="sr-only">
                         Conversation status
