@@ -1,22 +1,61 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Compass, Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react'
 import { BRAND } from '../../config/brand'
+import { formatAuthErrorMessage } from '../../lib/auth-helpers'
+import { getPublicEnv } from '../../lib/env'
 import { createBrowserSupabaseClient, isSupabaseConfigured } from '../../lib/supabase/client'
 
-export default function LoginPage() {
+async function checkGoogleProviderEnabled(): Promise<boolean> {
+  try {
+    const env = getPublicEnv()
+    if (!env.SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return false
+    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY },
+    })
+    if (!res.ok) return false
+    const json = (await res.json().catch(() => null)) as {
+      external?: { google?: boolean }
+    } | null
+    return Boolean(json?.external?.google)
+  } catch {
+    return false
+  }
+}
+
+function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const urlError = searchParams.get('error')
+
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(() =>
+    urlError ? formatAuthErrorMessage(urlError) : null
+  )
   const [notice, setNotice] = useState<string | null>(null)
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null)
 
   const configured = isSupabaseConfigured()
+
+  useEffect(() => {
+    if (!configured) return
+    let cancelled = false
+
+    const loadProviders = async () => {
+      const enabled = await checkGoogleProviderEnabled()
+      if (!cancelled) setGoogleEnabled(enabled)
+    }
+    void loadProviders()
+    return () => {
+      cancelled = true
+    }
+  }, [configured])
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -66,7 +105,8 @@ export default function LoginPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed')
+      const rawMsg = err instanceof Error ? err.message : 'Authentication failed'
+      setError(formatAuthErrorMessage(rawMsg))
     } finally {
       setLoading(false)
     }
@@ -74,6 +114,7 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = async () => {
     setError(null)
+    setNotice(null)
     if (!configured) {
       setError('Supabase environment variables are not configured in .env.local.')
       return
@@ -81,6 +122,15 @@ export default function LoginPage() {
 
     setLoading(true)
     try {
+      // Prevent redirecting straight to Supabase's raw 400 JSON page when Google OAuth is off.
+      const enabled = googleEnabled ?? (await checkGoogleProviderEnabled())
+      setGoogleEnabled(enabled)
+      if (!enabled) {
+        setError(formatAuthErrorMessage('Unsupported provider: provider is not enabled'))
+        setLoading(false)
+        return
+      }
+
       const supabase = createBrowserSupabaseClient()
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -90,7 +140,8 @@ export default function LoginPage() {
       })
       if (oauthErr) throw oauthErr
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed')
+      const rawMsg = err instanceof Error ? err.message : 'Google sign-in failed'
+      setError(formatAuthErrorMessage(rawMsg))
       setLoading(false)
     }
   }
@@ -144,24 +195,33 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+          <div
+            role="alert"
+            className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2"
+          >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {notice && (
-          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+          <div
+            role="status"
+            className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs"
+          >
             {notice}
           </div>
         )}
 
         <form onSubmit={handleEmailAuth} className="space-y-4">
           <div>
-            <label className="text-xs font-medium text-slate-700 block mb-1">Email</label>
+            <label htmlFor="login-email" className="text-xs font-medium text-slate-700 block mb-1">
+              Email
+            </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="login-email"
                 type="email"
                 required
                 value={email}
@@ -173,10 +233,16 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="text-xs font-medium text-slate-700 block mb-1">Password</label>
+            <label
+              htmlFor="login-password"
+              className="text-xs font-medium text-slate-700 block mb-1"
+            >
+              Password
+            </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="login-password"
                 type="password"
                 required
                 minLength={6}
@@ -204,14 +270,22 @@ export default function LoginPage() {
           <div className="grow border-t border-slate-200" />
         </div>
 
-        <button
-          type="button"
-          onClick={handleGoogleSignIn}
-          disabled={loading}
-          className="w-full py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-medium text-xs transition-all cursor-pointer disabled:opacity-50"
-        >
-          Continue with Google
-        </button>
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={loading || googleEnabled === false}
+            className="w-full py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-medium text-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Continue with Google
+          </button>
+          {googleEnabled === false && (
+            <p className="text-[11px] text-slate-500 text-center">
+              Google sign-in is not enabled on this Supabase project yet. Please use email and
+              password.
+            </p>
+          )}
+        </div>
 
         <div className="pt-2 border-t border-slate-100 text-center">
           <Link href="/" className="text-xs text-slate-500 hover:text-slate-900 underline">
@@ -220,5 +294,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   )
 }
